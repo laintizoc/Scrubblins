@@ -18,11 +18,11 @@ static void run(int frames,int keys) {
 static void capture(void) {
     if(recording) fwrite(fb,sizeof(fb),1,recording);
 }
-static int surface;
+static int surface,language;
 static int header(void) {
     surface=-1;
     for(int n=0;n<21;n++){
-        const unsigned char *data=n<9?headers+5760*n:surface_labels+5760*(n-9);
+        const unsigned char *data=n<9?headers[language]+5760*n:surface_labels[language]+5760*(n-9);
         int i=0;
         // Only sample tiles in the text area, excluding the clock.
         for(i=2000;i<3800;i+=7)
@@ -182,9 +182,59 @@ static void menu(int zone,unsigned clean,int duration) {
     assert(count(POINTER,POINTER+8)==1 && !count(BRUSH,HANDLE));
     assert(clock_seconds()==duration);
 }
+static void check_tiles(unsigned addr, const unsigned char *want, int len) {
+    for(int i=0;i<len;i++) assert(gba->busRead8(gba,addr+i)==want[i]);
+}
+static void check_title(int lang) {
+    check_tiles(0x06000000, headers[lang], 5760);
+    check_tiles(0x06000000+144*240,start_hint[lang],START_HINT_SIZE);
+    check_tiles(0x06010000+32*BUTTON, buttons[lang],4096);
+    check_tiles(0x06010000+32*BAH, speech[lang],SPEECH_SIZE);
+}
+static void check_language(void) {
+    run(60,0);
+    check_title(0);
+    run(6,256);run(36,0);
+    check_title(1);
+    run(6,4);run(24,0);
+    check_tiles(0x06000000,settings[1],240*112);
+    run(6,512);run(12,0);
+    check_tiles(0x06000000,settings[0],240*112);
+    check_tiles(0x06000000+240*112,mode_rows[0],5760);
+    run(6,256);run(12,0);
+    run(6,8);run(24,0);
+    check_title(1);
+    run(6,8);run(24,0);
+    check_tiles(0x06000000,setup_title[1],5760);
+    check_tiles(0x06000000+240*144,setup_help[1],3840);
+    run(6,8);run(30,0);
+    check_tiles(0x06000000+240*144,choices[1],CHOICES_SIZE);
+    run(6,1);run(60,0);
+    check_tiles(0x06000000,surface_labels[1]+6*5760,5760);
+    run(6,8);run(10,0);
+    check_tiles(0x06000000,headers[1]+7*5760,5760);
+    check_tiles(0x06010000+32*BUTTON,buttons[1]+4096,4096);
+    puts("DE/EN title, speech, settings, setup, selection, brush and pause passed.");
+}
+// Record actual game frames at one third of the video refresh rate.
+static void preview(int english) {
+    run(60,0);
+    run(6,english?256:0);run(12,0);
+    show(90,0);
+    show(6,8);show(66,0);
+    show(6,1);show(12,0);
+    show(6,16);show(42,0);
+    show(6,1);show(9,0);
+    show(6,32);show(90,0);
+    show(6,1);show(834,0);
+    run(810,0);
+    show(75,0);
+    show(6,1);show(285,0);
+}
 static void check_automatic(int random_order) {
     const int order[]={1,0,2,4,3,5};
     run(60,0);
+    if(random_order) {run(6,256);run(12,0);language=1;}
     run(6,4); run(24,0); // SELECT
     run(6,64); run(24,0); // wrap to Zonen
     run(6,16); run(18,0);
@@ -248,6 +298,13 @@ int main(int argc,char **argv){
     if(argc>2) {
         recording=fopen(argv[2],"wb");
         assert(recording);
+    }
+    if(argc>4 && (!strcmp(argv[4],"language") || !strcmp(argv[4],"preview"))) {
+        if(!strcmp(argv[4],"language")) check_language();
+        else preview(atoi(argv[3]));
+        fclose(recording);
+        gba->deinit(gba);mLogFilterDeinit(&filter);
+        return 0;
     }
     int level=argc>3?atoi(argv[3]):5;
     int strength=(level/2)*2;

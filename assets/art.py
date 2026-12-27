@@ -1,14 +1,9 @@
-"""Draw the pixel art and pack it into 8-bit GBA tiles. No external assets."""
+"""Pixel art source. Run through pack.py with a localized text catalog T."""
 from PIL import Image, ImageDraw
-from pathlib import Path
 
-out = Path('build/art.h').open('w')
+arrays = {}
 def array(name,data,size=1):
-    tp = 'unsigned short' if size==2 else 'unsigned char'
-    print(f'static const {tp} {name}[] __attribute__((aligned(4))) = {{',file=out)
-    for i in range(0,len(data),32):
-        print(','.join(map(str,data[i:i+32]))+',',file=out)
-    print('};',file=out)
+    arrays[name]=(bytes(data) if size==1 else tuple(data),size)
 
 def tiles(im):
     return b''.join(im.crop((x,y,x+8,y+8)).tobytes()
@@ -65,6 +60,7 @@ font={
 def width(s,z=2):
     return sum(4 if a==' ' else 3 if a=='!' else 6 for a in s)*z-z
 def label(x,y,s,c,z=2,b=0):
+    assert 0<=x and x+width(s,z)+b<=im.width, s
     for a in s:
         if a=='!':x-=2*z
         for row,v in enumerate(bytes.fromhex(font[a])):
@@ -242,6 +238,7 @@ box(5,6,16,8,white)
 box(9,6,12,9,'65cfe4',1)
 font['Ä']=font['A']
 def legend(x,txt):
+    assert len(txt)<=6, txt
     for a in txt:
         if a=='Ä':
             box(x+1,0,x+2,1,white)
@@ -251,17 +248,17 @@ def legend(x,txt):
                 if v&(16>>i):
                     box(x+i*2,3+row*11//7,x+1+i*2,2+(row+1)*11//7,white)
         x+=11
-legend(22,'WÄHLEN')
+legend(22,T['choose'])
 oval(94,0,108,14,'ff992b')
 oval(94,0,108,12,sun)
 label(99,3,'A',navy,1)
-legend(114,'PUTZEN')
+legend(114,T['brush'])
 line([(216,2),(212,12)],'8ea4cd',2)
 array('choices',tiles(im))
 
 headers=[]
-for title in ['ZAHNPUTZZEIT','OBEN VORNE','OBEN LINKS','OBEN RECHTS',
-              'UNTEN VORNE','UNTEN LINKS','UNTEN RECHTS','PAUSE','GESCHAFFT!']:
+for index,title in enumerate([T['title'],*T['areas'],T['pause'],T['complete']]):
+    assert width(title)<=152, title
     canvas(240,24)
     box(0,0,239,23,navy)
     box(0,23,239,23,sea)
@@ -269,10 +266,10 @@ for title in ['ZAHNPUTZZEIT','OBEN VORNE','OBEN LINKS','OBEN RECHTS',
     x=159-width(title)//2
     label(x,6,title,'080d32',b=1)
     first,_,last=title.partition(' ')
-    if first=='ZAHNPUTZZEIT':first,last='ZAHN','PUTZZEIT'
+    if index==0: first,last=title[:5],title[5:]
     label(x,4,first,white,b=1)
     if last:label(x+width(first)+(10 if ' ' in title else 2),4,last,'79dfff',b=1)
-    if title in ['GESCHAFFT!','PAUSE']:
+    if index in (7,8):
         for i in (x-12,237-x+81+11):
             glint(i,11,4,sun)
     headers.extend(tiles(im))
@@ -286,9 +283,11 @@ assert len(set(tuple(shades[i:i+6]) for i in range(0,78,6)))==13
 array('shades',shades,2)
 sprites=bytearray()
 sprite_offsets={}
+groups={}
 def save(name=None):
     if name: sprite_offsets[name]=len(sprites)
-    if name: print(f'#define {name} {len(sprites)//32}',file=out)
+    if name: groups[name]=[]
+    groups[next(reversed(groups))].append(im.copy())
     sprites.extend(tiles(im))
 
 for digit in '0123456789:':
@@ -556,9 +555,10 @@ for x in [3,10]:
 line([(5,10),(7,12),(9,12),(11,10)],navy)
 save('SMILE')
 buttons=bytearray()
-for title in ['START','WEITER','NOCH MAL']:
+for title in T['buttons']:
     canvas(128,32)
     w=width(title)+29
+    assert w<=124, title
     x=(128-w)//2
     box(x-2,3,x+w+2,30,ink,11)
     box(x,5,x+w,28,'2559be',9)
@@ -570,7 +570,7 @@ for title in ['START','WEITER','NOCH MAL']:
     buttons.extend(tiles(whole.crop((0,0,64,32))))
     buttons.extend(tiles(whole.crop((64,0,128,32))))
 array('buttons',buttons)
-print(f'#define BUTTON {len(sprites)//32}',file=out)
+sprite_offsets['BUTTON']=len(sprites)
 sprites.extend(buttons[:4096])
 canvas(16,16)
 poly([(7,0),(10,5),(15,6),(12,10),(12,15),(7,13),(2,15),(3,10),(0,6),(5,5)],ink)
@@ -812,12 +812,13 @@ box(0,0,31,15,ink,5)
 box(1,1,30,14,'ffdc8c',4)
 box(1,1,30,12,'fffbb4',4)
 font['Ä']='0a000e111f1111'
-label(6,3,'BÄH!',ink,1)
+label((32-width(T['disgust'],1))//2,3,T['disgust'],ink,1)
 save('BAH')
 # The two option rows fit in separate, independently replaceable tile strips.
 font['?']='0e110102040004'
 def caption(cx,y,txt,c):
     x=cx-(len(txt)*9-2)//2
+    assert x>=0 and x+len(txt)*9-2<=im.width, txt
     for a in txt:
         for j,v in enumerate(bytes.fromhex(font[a])):
             for i in range(5):
@@ -848,7 +849,7 @@ days=[]
 for focus in (0,1):
     for night in (0,1):
         stripe(40)
-        for k,title in enumerate(('MORGENS','ABENDS')):
+        for k,title in enumerate(T['day']):
             x=8+115*k
             c=card(x,5,108,30,k==night,focus)
             caption(x+67,15,title,c)
@@ -872,8 +873,8 @@ sweets=[]
 for focus in (0,1):
     for level in range(3):
         stripe(56)
-        caption(120,2,'HEUTE GENASCHT?',white)
-        for k,title in enumerate(('NICHTS','WENIG','VIEL')):
+        caption(120,2,T['snack_question'],white)
+        for k,title in enumerate(T['snacks']):
             x=8+76*k
             c=card(x,15,71,37,k==level,focus)
             cx=x+36
@@ -890,13 +891,13 @@ array('snack_options',sweets)
 stripe(24)
 array('parade',tiles(im))
 help_rows=[]
-for txt in ('WEITER','LOS!'):
+for txt in T['continue']:
     canvas(240,16)
     box(0,0,239,15,navy)
     box(19,1,24,13,white,1)
     box(15,5,28,9,white,1)
     box(20,6,23,9,sea)
-    legend(34,'WÄHLEN')
+    legend(34,T['choose'])
     oval(134,0,148,14,sun)
     label(139,3,'A',navy,1)
     legend(154,txt)
@@ -937,28 +938,32 @@ font['Ä']='0a000e111f1111'
 def badge(x,y,w,txt,c='79dfff'):
     box(x,y,x+w,y+12,c,4)
     label(x+(w-width(txt,1))//2,y+3,txt,navy,1)
+def language_hint():
+    badge(161,2,14,'L')
+    badge(178,2,14,'R')
+    label(196,5,T['other_language'],white,1)
 def strip_help(txt):
     canvas(240,16)
     box(0,0,239,15,navy)
-    badge(17,2,47,'SELECT')
-    caption(149,3,txt,white)
-strip_help('EINSTELLUNGEN')
+    badge(6,2,46,'SELECT')
+    label(59,5,txt,white,1)
+    language_hint()
+strip_help(T['settings'])
 array('start_hint',tiles(im))
 canvas(240,24)
 box(0,0,239,23,navy)
 box(0,23,239,23,sea)
 badge(86,5,45,'SELECT')
-caption(185,7,'OPTIONEN',white)
+caption(185,7,T['options'],white)
 array('setup_title',tiles(im))
-def centered(y,txt):
-    label((240-width(txt))//2,y,txt,white,b=1)
 options=[]
 for active in range(5):
     stripe(160)
     box(0,0,239,19,navy)
-    centered(3,'EINSTELLUNGEN')
-    label(22,21,'PUTZZEIT JE BEREICH',aqua,1)
-    for k,txt in enumerate(('NICHTS','WENIG','VIEL','WACKELZAHNMODUS')):
+    caption(76,4,T['settings'],white)
+    language_hint()
+    label(22,21,T['area_time'],aqua,1)
+    for k,txt in enumerate([*T['snacks'],T['loose_mode']]):
         y=30+20*k
         c=card(10,y,219,17,active==k,True)
         caption(26+(len(txt)*9-2)//2,y+4,txt,c)
@@ -969,24 +974,24 @@ for active in range(5):
             if k:
                 box(157,y+8,163,y+9,aqua)
                 box(160,y+5,161,y+12,aqua)
-            label(195,y+5,'S',aqua,1)
+            label(195,y+5,T['seconds'],aqua,1)
             if active==k:
                 for direction in [-1,1]:
                     x=181+direction*36
                     poly([(x+3*direction,y+8),(x-2*direction,y+3),(x-2*direction,y+13)],navy)
     box(0,140,239,159,navy)
     badge(10,144,14,'B')
-    caption(66,146,'ZURÜCK',white)
+    caption(66,146,T['back'],white)
     badge(121,144,44,'START')
-    caption(199,146,'FERTIG',white)
+    caption(199,146,T['done'],white)
     options.extend(tiles(im))
 array('settings',options)
 modes=[]
 for focused in (False,True):
-    for title in ('SELBER WÄHLEN','LINKS NACH RECHTS','ZUFÄLLIG'):
+    for title in T['modes']:
         stripe(24)
         c=card(10,1,219,19,focused,True)
-        caption(44,6,'ZONEN',c)
+        caption(44,6,T['zones'],c)
         box(91,3,207,18,navy,4)
         label(149-width(title,1)//2,7,title,white,1)
         if focused:
@@ -996,15 +1001,15 @@ for focused in (False,True):
 array('mode_rows',modes)
 canvas(240,16)
 box(0,0,239,15,navy)
-legend(5,'LOS IN')
+legend(5,T['countdown'])
 badge(103,1,15,'A',sun)
-caption(151,3,'JETZT',white)
+caption(151,3,T['now'],white)
 line([(216,2),(212,12)],'8ea4cd',2)
 array('auto_hint',tiles(im))
 # Keep a large zone name and a second line showing which surface to brush.
 surface_labels=[]
-for surface in ('KAUFLÄCHEN','VORDERSEITEN'):
-    for title in ('OBEN VORNE','OBEN LINKS','OBEN RECHTS','UNTEN VORNE','UNTEN LINKS','UNTEN RECHTS'):
+for surface in T['surfaces']:
+    for title in T['areas']:
         canvas(240,24)
         box(0,0,239,23,navy)
         box(0,23,239,23,sea)
@@ -1017,20 +1022,20 @@ for surface in ('KAUFLÄCHEN','VORDERSEITEN'):
         surface_labels.extend(tiles(im))
 array('surface_labels',surface_labels)
 edit_titles=[]
-for txt in ('FEST','WACKELT','LÜCKE'):
+for txt in T['states']:
     canvas(240,24)
     box(0,0,239,23,navy)
     box(0,23,239,23,sea)
-    caption(53,7,'ZAHNPLAN',white)
+    caption(53,7,T['chart'],white)
     label(118,5,txt,'79dfff',b=1)
     edit_titles.extend(tiles(im))
 array('edit_titles',edit_titles)
 canvas(240,16)
 box(0,0,239,15,navy)
 badge(7,1,14,'A')
-caption(61,3,'ÄNDERN',white)
+caption(61,3,T['change'],white)
 badge(121,1,14,'B')
-caption(180,3,'ZURÜCK',white)
+caption(180,3,T['back'],white)
 array('edit_hint',tiles(im))
 
 # Mampf, facing right. Open mouth, big bite, full cheeks.

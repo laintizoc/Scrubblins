@@ -1,2 +1,5 @@
-/build/
+/gba/build/
 *.gba
+__pycache__/
+*.pyc
+.DS_Store

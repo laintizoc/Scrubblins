@@ -1,6 +1,9 @@
-# Zahnputzzeit 11
+# Scrubblins für den Game Boy Advance
 
-Öffne **Zahnputzzeit-11.gba** in einem Game-Boy-Advance-Emulator wie mGBA.
+Öffne **Scrubblins.gba** in einem Game-Boy-Advance-Emulator wie mGBA.
+Mit **L** oder **R** wechselst du auf dem Titelbild oder in den Einstellungen
+zwischen Deutsch und Englisch. Die Sprache gilt bis zum Neustart.
+
 Ein blauer Bogen mit zwei Punkten und ein Pfeil markieren den gewählten
 Bereich. Die Zahnfarbe bleibt sichtbar. Jedes Mal, wenn die Bürste
 über die Zahnmitte fährt, wird der Zahn um eine von zwölf Stufen heller. Die Zahnmännchen werden mit jedem Treffer
@@ -131,6 +134,7 @@ lassen sich nicht wegputzen und gehören in die Zahnarztpraxis.
 
 ## Selbst bauen
 
+Die folgenden Befehle gelten im Ordner `gba/`.
 Getestet unter Linux mit GNU Make, Zig 0.13.0, Python 3 und Pillow.
 Mit Zig im Suchpfad genügt `make`. Alternativ in einer Python-Umgebung ausführen
 
@@ -139,9 +143,9 @@ python3 -m pip install ziglang==0.13.0 Pillow
 make ZIG="python3 -m ziglang"
 ```
 
-Der Build erzeugt `Zahnputzzeit.gba`. Die Datei `game.c` steuert Spiel,
-Animationen und Timer. `art.py` zeichnet die Grafiken und erzeugt Paletten,
-Hintergrundkacheln und Sprites. `startup.s`, `gba.ld` und `header.py` bilden
+Der Build erzeugt `Scrubblins.gba`. Die Datei `src/game.c` steuert Spiel,
+Animationen und Timer. `../assets/art.py` zeichnet die Grafiken und erzeugt Paletten,
+Hintergrundkacheln und Sprites. `src/startup.s`, `src/gba.ld` und `tools/header.py` bilden
 Startcode, Speicherlayout und ROM-Header. Der Build braucht keine
 externen Grafiken und kein externes BIOS.
 
@@ -155,7 +159,7 @@ Der Test prüft die Bürste für alle 480 spielbaren Kombinationen aus
 Bereich und Zahnzuständen. Der zusätzliche Emulatortest mit Zahnplan
 prüft die Kippbewegung beider Kiefer und das Abheben über der Lücke.
 Mit den Entwicklungsdateien von libmgba 0.10.5 startet `make check`
-vier vollständige Runden mit manueller Auswahl, eigenem Zahnplan und den
+einen Sprachtest und vier vollständige Runden mit manueller Auswahl, eigenem Zahnplan und den
 beiden Automatikmodi. Der Test prüft auch den Wechsel der Bürstengrafiken,
 die Helligkeitsstufen pro Zahn und die Farbstufen der Figuren.
 Für alle sechs Kombinationen
@@ -164,7 +168,7 @@ und einen zusätzlichen Durchlauf mit eigenen Zeiten und Zahnplan nach
 
 ```sh
 for i in 0 1 2 3 4 5; do
-    build/check Zahnputzzeit.gba /dev/null "$i" || exit 1
+    build/check Scrubblins.gba /dev/null "$i" || exit 1
 done
-build/check Zahnputzzeit.gba /dev/null 5 custom
+build/check Scrubblins.gba /dev/null 5 custom
 ```

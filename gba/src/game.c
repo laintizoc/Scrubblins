@@ -1,12 +1,12 @@
 /* Zahnputzzeit. GBA mode 0, one tiled background and mixed 4/8-bit sprites. */
-#include "build/art.h"
+#include "../build/art.h"
 
 
 typedef unsigned short u16;
 typedef unsigned int u32;
 #define REG(a) (*(volatile u16 *)(0x04000000 + (a)))
 #define BG ((volatile u16*)0x05000000)
-enum { A=1, B=2, SELECT=4, START=8, RIGHT=16, LEFT=32, UP=64, DOWN=128, DIRECTIONS=240 };
+enum { A=1, B=2, SELECT=4, START=8, R_KEY=256, L_KEY=512, RIGHT=16, LEFT=32, UP=64, DOWN=128, DIRECTIONS=240 };
 enum { IDLE, BORE, HOP, CLIMB, DESCEND, REPEL, VAULT, FLEE };
 enum { READY, SETUP, CHOOSE, RUN, PAUSE, DONE, OPTIONS, EDIT };
 enum { FIRM, LOOSE, GAP };
@@ -993,7 +993,7 @@ static void selector(int area,unsigned clean,unsigned frame) {
     put(NUM+8*n,199,145,S16,0);
     put(NUM+8*n_areas(),221,145,S16,0);
 }
-static int setting,edit_pos,origin;
+static int setting,edit_pos,origin,language;
 #define MOUTH ((u16*)0x02000000)
 static unsigned char painted[24];
 static unsigned dirty;
@@ -1043,12 +1043,20 @@ static void editor(unsigned frame) {
         put(BRACKET,x-10+h*13,y-12+v*17,S8,(h?FLIPX:0)|(v?FLIPY:0));
 }
 static void screens(int state,int area,unsigned phase) {
-    static int loaded_angle,mode_row;
+    static int loaded_angle,mode_row,loaded_language;
     static int prev,day_row,snack_row,previous_button,heading,field;
     if(REG(0)==0x80) {
         prev=heading=field=mode_row=-1;loaded_angle=0;
+        loaded_language=0;
         previous_button=0;
         day_row=snack_row=-1;
+    }
+    // A language switch invalidates all cached text, including OBJ artwork.
+    // It is only allowed on the title screen and in the settings.
+    if(language!=loaded_language) {
+        loaded_language=language;
+        prev=heading=field=mode_row=previous_button=-1;
+        copy(speech[language],0x06010000+32*BAH,SPEECH_SIZE);
     }
     int title=state==READY?0:state==SETUP?9:state==EDIT?10+dental[tooth_at(edit_pos)]:
               state==PAUSE?7:state==DONE?8:area+1;
@@ -1063,29 +1071,29 @@ static void screens(int state,int area,unsigned phase) {
     if(state==OPTIONS) {
         int row=zone_mode+MODES*(setting==4);
         if(prev!=OPTIONS || field!=setting) {
-            if(prev==OPTIONS) copy(settings+setting*38400+240*24,0x06000000+240*24,240*88);
-            else copy(settings+setting*38400,0x06000000,38400);
+            if(prev==OPTIONS) copy(settings[language]+setting*38400+240*24,0x06000000+240*24,240*88);
+            else copy(settings[language]+setting*38400,0x06000000,38400);
         }
         if(prev!=OPTIONS || mode_row!=row)
-            copy(mode_rows+row*5760,0x06000000+240*112,5760);
+            copy(mode_rows[language]+row*5760,0x06000000+240*112,5760);
         mode_row=row;
         field=setting;heading=-1;prev=OPTIONS;
         return;
     }
     if(title!=heading){
-        const unsigned char *data=title>=13?surface_labels+(title-13)*5760:
-                                  title>=10?edit_titles+(title-10)*5760:
-                                   title==9?setup_title:headers+title*5760;
+        const unsigned char *data=title>=13?surface_labels[language]+(title-13)*5760:
+                                  title>=10?edit_titles[language]+(title-10)*5760:
+                                   title==9?setup_title[language]:headers[language]+title*5760;
         copy(data,0x06000000,5760);
         heading=title;
     }
     if(state==SETUP) {
         int d=night+2*(focus==0),s=snacks+3*focus;
         if(prev!=SETUP || day_row!=d)
-            copy(day_options+d*9600,0x06000000+240*24,9600);
+            copy(day_options[language]+d*9600,0x06000000+240*24,9600);
         if(prev!=SETUP || snack_row!=s) {
-            copy(snack_options+s*13440,0x06000000+240*64,13440);
-            copy(setup_help+focus*3840,0x06000000+240*144,3840);
+            copy(snack_options[language]+s*13440,0x06000000+240*64,13440);
+            copy(setup_help[language]+focus*3840,0x06000000+240*144,3840);
         }
         if(prev!=SETUP) copy(parade,0x06000000+240*120,5760);
         day_row=d;
@@ -1096,13 +1104,13 @@ static void screens(int state,int area,unsigned phase) {
             copy(night?evening:palette,0x05000000,sizeof(palette));
         } else if(dirty) refresh_crowns();
         if(prev!=state) {
-            const unsigned char *footer=state==CHOOSE?(zone_mode==MANUAL?choices:auto_hint):state==READY?start_hint:
-                                        state==EDIT?edit_hint:background+240*144;
-            copy(footer,0x06000000+240*144,sizeof(choices));
+            const unsigned char *footer=state==CHOOSE?(zone_mode==MANUAL?choices[language]:auto_hint[language]):state==READY?start_hint[language]:
+                                        state==EDIT?edit_hint[language]:background+240*144;
+            copy(footer,0x06000000+240*144,CHOICES_SIZE);
         }
         int b=state==PAUSE?1:state==DONE?2:0;
         if((state==READY || state==PAUSE || state==DONE) && b!=previous_button) {
-            copy(buttons+4096*b,0x06010000+32*BUTTON,4096);
+            copy(buttons[language]+4096*b,0x06010000+32*BUTTON,4096);
             previous_button=b;
         }
     }
@@ -1157,7 +1165,7 @@ static void draw(int state,int area,unsigned clean,unsigned ticks,unsigned frame
 }
 static void reset_game(void) {
     rng=night=snacks=focus=anim_clock=0;
-    zone_mode=MANUAL;
+    zone_mode=MANUAL;language=0;
     seconds[0]=25;seconds[1]=2;seconds[2]=5;
     action.type=IDLE;
     reset_props();
@@ -1183,7 +1191,10 @@ void game(void) {
         if(key==held && key&DIRECTIONS) repeat++;else repeat=0;
         if((state==EDIT || state==OPTIONS) && repeat>=24 && repeat%6==0) pressed|=key&DIRECTIONS;
         held=key;
-        if((state==READY || state==SETUP || state==DONE) && (pressed&SELECT)) {
+        if((state==READY || state==OPTIONS) && (pressed&(L_KEY|R_KEY))) {
+            language^=1;
+            blip(1740,0x17,4);
+        } else if((state==READY || state==SETUP || state==DONE) && (pressed&SELECT)) {
             origin=state==DONE?SETUP:state;
             if(state==DONE) {night=snacks=focus=0;clean=0;}
             state=OPTIONS;setting=0;frame=0;

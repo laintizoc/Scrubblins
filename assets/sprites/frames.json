@@ -1,0 +1,258 @@
+{
+  "sprites/num": {
+    "size": [
+      16,
+      16
+    ],
+    "frames": 11,
+    "columns": 11
+  },
+  "sprites/glass": {
+    "size": [
+      16,
+      16
+    ],
+    "frames": 5,
+    "columns": 5
+  },
+  "sprites/hole": {
+    "size": [
+      16,
+      16
+    ],
+    "frames": 2,
+    "columns": 2
+  },
+  "characters/bugs": {
+    "size": [
+      16,
+      16
+    ],
+    "frames": 36,
+    "columns": 6
+  },
+  "sprites/shine": {
+    "size": [
+      16,
+      16
+    ],
+    "frames": 3,
+    "columns": 3
+  },
+  "sprites/foam": {
+    "size": [
+      16,
+      16
+    ],
+    "frames": 4,
+    "columns": 4
+  },
+  "sprites/brush": {
+    "size": [
+      64,
+      32
+    ],
+    "frames": 1,
+    "columns": 1
+  },
+  "sprites/handle": {
+    "size": [
+      32,
+      32
+    ],
+    "frames": 1,
+    "columns": 1
+  },
+  "sprites/smile": {
+    "size": [
+      16,
+      16
+    ],
+    "frames": 1,
+    "columns": 1
+  },
+  "sprites/star": {
+    "size": [
+      16,
+      16
+    ],
+    "frames": 1,
+    "columns": 1
+  },
+  "sprites/confetti": {
+    "size": [
+      8,
+      8
+    ],
+    "frames": 4,
+    "columns": 4
+  },
+  "sprites/pointer": {
+    "size": [
+      16,
+      16
+    ],
+    "frames": 1,
+    "columns": 1
+  },
+  "characters/react": {
+    "size": [
+      16,
+      16
+    ],
+    "frames": 12,
+    "columns": 2
+  },
+  "sprites/crown": {
+    "size": [
+      16,
+      16
+    ],
+    "frames": 1,
+    "columns": 1
+  },
+  "sprites/drill": {
+    "size": [
+      16,
+      16
+    ],
+    "frames": 1,
+    "columns": 1
+  },
+  "sprites/ladder": {
+    "size": [
+      8,
+      8
+    ],
+    "frames": 1,
+    "columns": 1
+  },
+  "sprites/rope": {
+    "size": [
+      8,
+      8
+    ],
+    "frames": 1,
+    "columns": 1
+  },
+  "sprites/sleep": {
+    "size": [
+      8,
+      8
+    ],
+    "frames": 1,
+    "columns": 1
+  },
+  "sprites/alert": {
+    "size": [
+      8,
+      8
+    ],
+    "frames": 1,
+    "columns": 1
+  },
+  "characters/sway": {
+    "size": [
+      16,
+      16
+    ],
+    "frames": 2,
+    "columns": 2
+  },
+  "sprites/ticks": {
+    "size": [
+      8,
+      8
+    ],
+    "frames": 1,
+    "columns": 1
+  },
+  "characters/yuck": {
+    "size": [
+      16,
+      16
+    ],
+    "frames": 6,
+    "columns": 1
+  },
+  "characters/grip": {
+    "size": [
+      16,
+      16
+    ],
+    "frames": 12,
+    "columns": 2
+  },
+  "characters/profile": {
+    "size": [
+      16,
+      16
+    ],
+    "frames": 6,
+    "columns": 1
+  },
+  "sprites/crumb": {
+    "size": [
+      8,
+      8
+    ],
+    "frames": 3,
+    "columns": 3
+  },
+  "sprites/link": {
+    "size": [
+      8,
+      8
+    ],
+    "frames": 1,
+    "columns": 1
+  },
+  "sprites/seat": {
+    "size": [
+      8,
+      8
+    ],
+    "frames": 1,
+    "columns": 1
+  },
+  "sprites/bracket": {
+    "size": [
+      8,
+      8
+    ],
+    "frames": 1,
+    "columns": 1
+  },
+  "characters/bite": {
+    "size": [
+      16,
+      16
+    ],
+    "frames": 3,
+    "columns": 3
+  },
+  "sprites/fence": {
+    "size": [
+      16,
+      16
+    ],
+    "frames": 2,
+    "columns": 2
+  },
+  "sprites/guide": {
+    "size": [
+      8,
+      8
+    ],
+    "frames": 4,
+    "columns": 4
+  },
+  "sprites/dot": {
+    "size": [
+      8,
+      8
+    ],
+    "frames": 1,
+    "columns": 1
+  }
+}

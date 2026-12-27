@@ -17,6 +17,6 @@ d6 25 e4 8b 38 0a ac 72 21 d4 f8 07
 """)
 assert len(ident) == 156
 rom[4:160] = ident
-rom[160:179] = b'ZAHNPUTZZEITZPZD00\x96'
+rom[160:179] = b'SCRUBBLINS  ZPZD00\x96'
 rom[189] = (-sum(rom[160:189]) - 0x19) & 255
 Path(sys.argv[2]).write_bytes(rom.ljust(1 << (len(rom)-1).bit_length(), b'\xff'))

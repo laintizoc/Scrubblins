@@ -4,7 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "../game.c"
+#include "../src/game.c"
 
 static Object find_tile(int first,int end) {
     for(unsigned n=0;n<used;n++)
