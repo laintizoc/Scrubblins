@@ -17,11 +17,11 @@ def tiles(im):
 # Six shades per tooth. Indices 145..147 belong to the progress bars.
 enamel = '594467 97777e cba787 eecba0 ffe5aa fff9e1'.split()
 clean = '22769d 5ebecf 99eceb dfffff ffffff ffffff'.split()
-pal = ['000000']+enamel*24+['39426a','43ecce','79dfff']
+pal = ['000000']+enamel*24+['39426a','43ecce','79dfff']+['000000']*12
 def col(c):
     if isinstance(c,int): return c
-    if c not in pal[148:]: pal.append(c)
-    return pal.index(c,148)
+    if c not in pal[160:]: pal.append(c)
+    return pal.index(c,160)
 
 def rgb(c):
     r,g,b=bytes.fromhex(c)
@@ -343,7 +343,17 @@ for size in range(2):
 # Little residents, each with a separate silhouette, eyes and expression.
 hues=[('59bb39','a6ef3c','dcff6c'),('8650cf','c481ff','e9baff'),
       ('fa6531','ffac32','ffeb6b'),('048aae','20e2da','92ffef'),
-      ('df4384','ff7ead','ffbfd8')]
+      ('df4384','ff7ead','ffbfd8'),('c53060','ff5269','ffc5b4')]
+def hat():
+    box(2,1,13,4,ink,1)
+    for x in (4,8,11):
+        box(x-2,0,x+2,3,ink,1)
+        box(x-1,1,x+1,3,white,1)
+    box(3,2,12,2,white)
+    box(4,3,11,3,'bce1f6')
+    box(5,4,10,4,white)
+    box(6,5,9,5,ink)
+
 for k,(shadow,mid,hi) in enumerate(hues):
     for frame in range(6):
         canvas(16,16)
@@ -356,9 +366,6 @@ for k,(shadow,mid,hi) in enumerate(hues):
             for x in (2,13):
                 box(x-1,1,x+1,6,ink,1)
                 box(x,2,x,5,mid)
-        if k==2:
-            poly([(3,6),(4,1),(6,3),(8,0),(10,3),(12,1),(12,6)],ink)
-            poly([(4,6),(5,3),(6,4),(8,2),(10,4),(11,3),(11,6)],mid)
         if k==3:
             box(5,0,10,5,ink,2)
             box(6,1,9,4,mid,1)
@@ -368,7 +375,7 @@ for k,(shadow,mid,hi) in enumerate(hues):
         # little waving hands
         for x,yy in ((0,8-step*2),(13,6+step*2)):
             box(x,yy,x+2,yy+3,ink,1)
-        r=[4,3,4,5,5][k]
+        r=[4,3,4,5,5,5][k]
         box(1,3,14,13,ink,r)
         box(2,4,13,12,shadow,r-1)
         box(2,4,13,10,mid,r-1)
@@ -412,7 +419,43 @@ for k,(shadow,mid,hi) in enumerate(hues):
             line([(5,9),(6,10),(9,10),(10,9)],ink)
             if k==0 or k==3:box(7,11,8,11,white)
         p(3,9,'ff6c80');p(12,9,'ff6c80')
+        if k==2:
+            box(2,0,13,4,ink,2)
+            box(3,1,12,3,sun,1)
+            box(7,0,8,2,'ff9c24')
+            box(1,3,14,4,'ff9c24')
+            box(3,3,11,3,'ffeb6b')
+        if k==5:
+            hat()
+            if frame<2:
+                box(4,8,11,12,ink,2)
+                box(6,8,7,9,white)
+                box(7,11,10,11,'ff8591')
+                if step:box(8,11,10,13,'ff8591',1)
         save('BUGS' if k==frame==0 else None)
+# The main residents use 4-bit colour. Six original palettes and four
+# independent working palettes fit below the 8-bit art in object RAM.
+def pale(hexcode,step):
+    if hexcode in ('000000',ink,white): return rgb(hexcode)
+    channels=bytes.fromhex(hexcode)
+    grey=round(sum(channels)/3*0.25+255*0.75)
+    return rgb(bytes(round(v+(grey-v)*step/12) for v in channels).hex())
+fades=[]
+original=bytes(sprites[sprite_offsets['BUGS']:])
+del sprites[sprite_offsets['BUGS']:]
+for role in range(len(hues)):
+    base_offset=role*6*256
+    cols=[0]+sorted(set(original[base_offset:base_offset+6*256])-{0})
+    assert len(cols)<=16
+    for level in range(12):
+        fades.extend([pale(pal[i],level) for i in cols]+[0]*(16-len(cols)))
+    for pose in range(6):
+        start=base_offset+pose*256
+        indices=[cols.index(c) for c in original[start:start+256]]
+        packed=bytes(indices[i]+16*indices[i+1] for i in range(0,256,2))
+        sprites.extend(packed)
+array('fades',fades,2)
+
 for i in range(3):
     canvas(16,16)
     radius=3+2*i
@@ -592,6 +635,16 @@ for k,(shadow,mid,hi) in enumerate(hues):
         canvas(16,16)
         if k==4:
             rosa(step)
+        elif k==5:
+            box(1,3,14,14,ink,5)
+            box(2,4,13,13,mid,4)
+            for x in (3,9):
+                box(x,5,x+3,8,white,1)
+                box(x+1+step,6,x+2+step,8,ink)
+            box(4,9,11,12,ink,1)
+            box(6,9,7,10,white)
+            box(8+step,11,10+step,14,'ff8591',1)
+            hat()
         else:
             y=step*2 if k==3 else 0
             box(1,y+2,14,13,ink,5)
@@ -661,9 +714,9 @@ save('TICKS')
 # Use the character's own ears, colours and outline in all of the action cels.
 def base(k):
     canvas(16,16)
-    start=sprite_offsets['BUGS']+48*k*32
+    start=48*k*32
     for tile in range(4):
-        pixels=sprites[start+64*tile:start+64*(tile+1)]
+        pixels=original[start+64*tile:start+64*(tile+1)]
         im.paste(Image.frombytes('P',(8,8),bytes(pixels)),(8*(tile%2),8*(tile//2)))
 for k,(shadow,mid,hi) in enumerate(hues):
     base(k)
@@ -897,30 +950,51 @@ badge(121,1,14,'B')
 caption(180,3,'ZURÜCK',white)
 array('edit_hint',tiles(im))
 
-# The main residents use 4-bit colour. Five original palettes and four
-# independent working palettes fit below the 8-bit art in object RAM.
-def pale(hexcode,step):
-    if hexcode in ('000000',ink,white): return rgb(hexcode)
-    channels=bytes.fromhex(hexcode)
-    grey=round(sum(channels)/3*0.25+255*0.75)
-    return rgb(bytes(round(v+(grey-v)*step/12) for v in channels).hex())
-fades=[]
-for role in range(5):
-    base_offset=sprite_offsets['BUGS']+role*6*256
-    cols=[0]+sorted(set(sprites[base_offset:base_offset+6*256])-{0})
-    assert len(cols)<=16
-    for level in range(12):
-        fades.extend([pale(pal[i],level) for i in cols]+[0]*(16-len(cols)))
-    for pose in range(6):
-        start=base_offset+pose*256
-        indices=[cols.index(c) for c in sprites[start:start+256]]
-        packed=bytes(indices[i]+16*indices[i+1] for i in range(0,256,2))
-        sprites[start:start+256]=packed+bytes(128)
-array('fades',fades,2)
-obj=[rgb(c) for c in pal]
-for role in range(5):
-    obj[role*16:role*16+16]=fades[role*192:role*192+16]
-array('objects',obj,2)
+# Mampf, facing right. Open mouth, big bite, full cheeks.
+for step in range(3):
+    canvas(16,16)
+    box(1,3,14,14,ink,5)
+    box(2,4,13,13,'c53060',4)
+    box(2,4,13,11,'ff5269',4)
+    box(4,5,7,5,'ffc5b4')
+    if step==2:
+        for xx in (4,10):line([(xx,8),(xx+1,7),(xx+2,8)],ink)
+        for xx in (0,10):
+            oval(xx,8,xx+5,13,ink)
+            oval(xx+1,9,xx+4,12,'ff8591')
+            p(xx+2,9,'ffc5b4')
+        box(7,10,9,10,ink)
+    else:
+        box(6,5,9,8,white,1)
+        box(8,6,9,8,ink)
+        box(9,8,15,12,ink,1)
+        if step==0:
+            box(8,9,15,11,ink)
+            box(11,8,12,9,white)
+            box(9,11,12,11,'ff8591')
+            box(13,9,15,11,0)
+        else:
+            box(10,9,15,11,'ff8591')
+            box(10,9,15,9,ink)
+            box(11,10,12,10,white)
+    hat()
+    save('BITE' if not step else None)
+# Double trestle with striped board and alternating amber lamps.
+for step in range(2):
+    canvas(16,16)
+    for k,x in enumerate((3,12)):
+        box(x-1,3,x+1,14,ink)
+        box(x,4,x,13,'68bfea')
+        box(x-3,13,x+3,15,ink,1)
+        box(x-2,14,x+2,14,'ffac32')
+        box(x-2,0,x+2,5,ink,1)
+        box(x-1,1,x+1,4,sun if step==k else 'ee7032',1)
+        if step==k: box(x,1,x,2,white)
+    box(0,5,15,11,ink,1)
+    for yy in range(6,11):
+        for xx in range(1,15):
+            p(xx,yy,('ff346e' if yy<10 else 'c53060') if (xx+yy)%7<4 else (white if yy<10 else 'bce1f6'))
+    save('FENCE' if not step else None)
 
 # A narrow curved guide follows the biting edge. The GBA mirrors its
 # short segments to fit either jaw and both sides of the arch.
@@ -938,6 +1012,10 @@ box(2,2,5,5,'79dfff',1)
 box(2,2,4,3,white,1)
 save('DOT')
 
+obj=[rgb(c) for c in pal]
+for role in range(len(hues)):
+    obj[role*16:role*16+16]=fades[role*192:role*192+16]
+array('objects',obj,2)
 # Twilight palette for the sky, independent of the enamel and the characters.
 twilight={'54e5e9':'56458c','60e9ec':'655599','96f9ff':'9a9ee6','48d9ec':'8274ca',
           '62eaf1':'9587de','21b5d5':'392e75'}

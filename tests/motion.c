@@ -24,7 +24,7 @@ static void check_brush(int area) {
         prev=x;
     }
 }
-static unsigned stats[6];
+static unsigned stats[FLEE+1];
 static void check_event(int area,unsigned clean,unsigned f) {
     unsigned char before[24];
     memcpy(before,kind,24);
@@ -74,7 +74,7 @@ static void check_event(int area,unsigned clean,unsigned f) {
         assert(!before[dst] && !kind[src] && kind[dst]==before[src]);
         assert(population(src/4)>=1 && population(dst/4)<=3);
         if(royal) assert(king==dst);
-        if(type!=HOP) assert(prev==to);
+        if(type==CLIMB || type==DESCEND) assert(prev==to);
     }
 }
 static void check_specials(void) {
@@ -188,7 +188,75 @@ static void check_soft_brushing(void) {
     puts("Soft strokes, tilt, arc and timing passed for 480 regional layouts.");
 }
 
+static void check_builders_and_meals(void) {
+    reset_game();
+    for(int jaw=0;jaw<2;jaw++) {
+        int base=12*jaw,front=3*jaw;
+        for(int edge=0;edge<2;edge++) {
+            int side=front+1+edge;
+            int a=base+(edge?3:0),b=base+(edge?8:4);
+            for(int direction=0;direction<2;direction++) {
+                reset_props();
+                memset(kind,0,sizeof kind);
+                int worker=direction?a:b,active=direction?side:front;
+                kind[worker]=BUILDER;
+                build_sites(active,1u<<(worker/4));
+                assert(!fence[edge].age);
+                build_sites(active,0);
+                assert(fence[edge].worker==worker && !fence[1-edge].age);
+                assert(guarding(worker) && setting_up(worker));
+                for(int f=1;f<80;f++) build_sites(active,0);
+                used=0;roadworks(active);
+                Object sign=find_tile(FENCE,GUIDE);
+                assert(abs((int)(sign.x&511)+7-(positions[2*a]+positions[2*b])/2)<=1);
+                assert(!setting_up(worker));
+            }
+        }
+        reset_props();
+        memset(kind,0,sizeof kind);
+        kind[base+4]=kind[base+8]=BUILDER;
+        build_sites(front,0);
+        assert(fence[0].age && fence[1].age);
+        reset_props();
+        assert(!fence[0].age && !fence[1].age);
+    }
+    memset(kind,0,sizeof kind);
+    memset(crumb,0,sizeof crumb);
+    kind[0]=HUNGRY;
+    crumb[2]=3;
+    assert(!pursue(0,0) && !pursue(4,1));
+    assert(pursue(4,0) && action.src==0 && action.dst==1);
+    finish_trip();
+    assert(pursue(4,0) && action.src==1 && action.dst==2);
+    finish_trip();
+    snack(0,0); assert(meal<0);
+    snack(4,1); assert(meal<0);
+    snack(4,0); assert(meal==2 && food==2);
+    for(int i=0;i<92;i++) {
+        assert((crumb[2]!=0)==(i<46));
+        used=0; munch(meal);find_tile(BITE,FENCE);
+        snack(4,0);
+    }
+    assert(meal<0 && !crumb[2]);
+    assert(!pursue(4,0));
+    kind[2]=0;kind[0]=HUNGRY;
+    dental[1]=GAP;crumb[2]=1;
+    assert(pursue(4,0) && action.type==VAULT && action.dst==2);
+    action.type=IDLE;
+    kind[2]=3;
+    assert(pursue(4,0) && action.dst!=2); // a detour via the other jaw is open
+    action.type=IDLE;
+    assert(!pursue(4,56)); // the entire lower jaw is now clean
+    memset(crumb,0,sizeof crumb);crumb[12]=2;
+    assert(pursue(4,0) && action.type==DESCEND && action.dst==12);
+    action.type=IDLE;
+    assert(!pursue(4,1u<<3));
+    reset_game();
+    puts("Builder borders, two barriers, snack routes, bite and clean exclusions passed.");
+}
+
 int main(void) {
+    check_builders_and_meals();
     check_soft_brushing();
     check_specials();
     unsigned triggers[]={125,470,840,1210};
@@ -200,6 +268,7 @@ int main(void) {
         for(int step=0;step<6;step++) {
             int area=pick(6);
             while(clean&(1<<area)) area=(area+1)%6;
+            reset_props();
             if(trial<24) check_brush(area);
             for(int j=0;j<4;j++) check_event(area,clean,triggers[j]);
             clean|=1u<<area;

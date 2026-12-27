@@ -40,7 +40,7 @@ static int count(int first,int end) {
     return result;
 }
 // Verify actual BG tiles and palette on each tooth, independent of the path.
-static int blink_mode;
+
 static int tooth_stage(int j) {
     for(int stage=0;stage<=12;stage++) {
         int ok=1;
@@ -54,7 +54,7 @@ static int tooth_stage(int j) {
     return -1;
 }
 static void check_highlight(int active,unsigned clean) {
-    int selected=-1;
+
     for(int j=0;j<24;j++) {
         int x=positions[2*j], y=positions[2*j+1];
         int zone=(y<80?0:3)+(x<78?1:x>161?2:0);
@@ -64,22 +64,18 @@ static void check_highlight(int active,unsigned clean) {
         if(j==missing) {assert(idx>144 && tooth_stage(j)==0);continue;}
         assert(idx>=1 && (idx-1)/6==j);
         int stage=tooth_stage(j);
-        if(active==zone && blink_mode) {
-            assert(stage==0 || stage==12);
-            if(selected!=-1) assert(selected==stage);
-            selected=stage;
-        } else assert(stage==((clean&(1u<<zone))?12:0));
+        assert(stage==((clean&(1u<<zone))?12:0));
     }
-    assert(count(DOT,DOT+2)==((active>=0 && !blink_mode)?2:0));
+    assert(count(DOT,DOT+2)==((active>=0)?2:0));
 }
 static int fade_mask;
 static void check_resident_palette(int sprite,int tile,int area) {
     int bank=gba->busRead16(gba,0x07000004+8*sprite)>>12;
-    int id=(tile-BUGS)/48;
+    int id=(tile-BUGS)/24;
     assert(!(gba->busRead16(gba,0x07000000+8*sprite)&0x2000));
-    if(bank<5) {assert(bank==id);return;}
-    assert(bank<9 && area>=0);
-    int slot=area*4+bank-5;
+    if(bank<6) {assert(bank==id);return;}
+    assert(bank<10 && area>=0);
+    int slot=area*4+bank-6;
     int stage=tooth_stage(slot);
     for(int n=0;n<12;n++) {
         int ok=1;
@@ -148,7 +144,7 @@ static int resident_count(int clean,int active,int *moods) {
         int y=gba->busRead16(gba,o);
         if(y&0x200) continue;
         int t=gba->busRead16(gba,o+4)&1023;
-        if(!((t>=BUGS && t<SHINE) || (t>=REACT && t<CROWN) || (t>=SWAY && t<TICKS) || (t>=YUCK && t<BAH))) continue;
+        if(!((t>=BUGS && t<SHINE) || (t>=REACT && t<CROWN) || (t>=SWAY && t<TICKS) || (t>=YUCK && t<BAH) || (t>=BITE && t<FENCE))) continue;
         if(t>=BUGS && t<SHINE) check_resident_palette(k,t,active);
         total++;
         int x=(gba->busRead16(gba,o+2)&511)+7;
@@ -157,7 +153,7 @@ static int resident_count(int clean,int active,int *moods) {
             if(abs(x-positions[i*2])>4 || abs(y-positions[i*2+1])>4) continue;
             assert(!(clean&(1<<(i/4))));
             if(i/4==active && t>=BUGS && t<SHINE && moods)
-                *moods |= 1<<(((t-BUGS)/8)%6);
+                *moods |= 1<<(((t-BUGS)/4)%6);
         }
     }
     return total;
@@ -203,7 +199,7 @@ int main(int argc,char **argv){
     int strength=(level/2)*2;
     int seconds=25+strength+(level>=4);
     int custom=argc>4;
-    blink_mode=strstr(argv[1],"Blink")!=NULL;
+
     run(60,0);
     show(45,0);
     assert(header()==0 && clock_seconds()==150 && count(HOLE,BUGS)==0);
@@ -243,6 +239,7 @@ int main(int argc,char **argv){
     assert(resident_count(0,-1,NULL)==6+strength && count(HOLE,BUGS)==0);
     const int route[]={1,5,2,4,3,0}, keys[]={32,128,16,32,128,0};
     unsigned clean=0;
+    int barriers=0,bites=0;
     int drills=0,climbs=0,ropes=0,refusals=0,holes=0;
     for(int z=0;z<6;z++) {
         int area=route[z];
@@ -277,6 +274,8 @@ int main(int argc,char **argv){
             assert(header()==area+1);
             if(f%10==0) {
                 resident_count(clean,area,&moods);
+                barriers+=count(FENCE,GUIDE);
+                bites+=count(BITE,FENCE);
                 climbs+=!!count(LADDER,ROPE);
                 ropes+=!!count(ROPE,SLEEP);
                 drills+=!!count(DRILL,LADDER);
@@ -319,6 +318,7 @@ int main(int argc,char **argv){
             resident_count(clean,-1,NULL);
         }
     }
+    printf("Fence %d, eating %d\n",barriers,bites);
     printf("Drill %d, holes %d, ladders %d, ropes %d, refusals %d\n",drills,holes,climbs,ropes,refusals);
     printf("Resident fade mask: %x\n",fade_mask);
     assert(fade_mask==0xfff);

@@ -1,8 +1,6 @@
 /* Zahnputzzeit. GBA mode 0, one tiled background and mixed 4/8-bit sprites. */
 #include "build/art.h"
-#ifndef BLINK
-#define BLINK 0
-#endif
+
 
 typedef unsigned short u16;
 typedef unsigned int u32;
@@ -12,6 +10,7 @@ enum { A=1, B=2, SELECT=4, START=8, RIGHT=16, LEFT=32, UP=64, DOWN=128, DIRECTIO
 enum { IDLE, BORE, HOP, CLIMB, DESCEND, REPEL, VAULT, FLEE };
 enum { READY, SETUP, CHOOSE, RUN, PAUSE, DONE, OPTIONS, EDIT };
 enum { FIRM, LOOSE, GAP };
+enum { BUILDER=3, HUNGRY=6, ROLES=6, ROLE_TILES=24 };
 /* One tick is 64 CPU cycles. A frame is exactly 280896 cycles. */
 enum { FRAME=4389, SECOND=1<<18, ALL=63 };
 typedef struct { u16 y,x,tile,pad; } Object;
@@ -67,6 +66,12 @@ static int beside_gap(int i) {
     }
     return 0;
 }
+// Index j is the food between teeth j and j+1 within one area.
+static int food_at(int i) {
+    if(i%4<3 && crumb[i]) return i;
+    if(i%4>0 && crumb[i-1]) return i-1;
+    return -1;
+}
 static void populate(unsigned wait_frames) {
     rng^=wait_frames*0x9e3779b9u;
     if(!rng) rng=0x75b176d1u;
@@ -115,6 +120,31 @@ static void populate(unsigned wait_frames) {
             if(dental[j]!=GAP && dental[j+1]!=GAP) slots[n++]=j;
         if(n) crumb[slots[pick(n)]]=1+pick(3);
     }
+    // Keep the original head count. Prefer a reachable snack one hop away,
+    // a different placement next round, and preserve the loose-tooth roles.
+    int chef=-1,best_score=-1;
+    for(int i=0;i<24;i++) if(kind[i] && dental[i]!=LOOSE) {
+        int near=food_at(i)>=0,hop=0;
+        for(int d=-1;d<=1;d+=2) {
+            int j=neighbour(i,d);
+            if(j>=0 && j/4==i/4 && !kind[j] && food_at(j)>=0) hop=1;
+        }
+        int score=pick(16)+(near?16:hop?23:0)+(prev[i]!=HUNGRY?8:0)+(kind[i]!=BUILDER?12:0);
+        if(score>best_score) {chef=i;best_score=score;}
+    }
+    if(chef>=0) kind[chef]=HUNGRY;
+    int worker=-1;
+    best_score=-1;
+    for(int i=0;i<24;i++) if(kind[i] && dental[i]!=LOOSE && i!=chef) {
+        int border=(i%12==0 || i%12==3 || i%12==4 || i%12==8);
+        int score=pick(16)+border*20+(kind[i]==BUILDER?10:0)+(prev[i]!=BUILDER?8:0);
+        if(score>best_score) {worker=i;best_score=score;}
+    }
+    if(worker>=0 && kind[worker]!=BUILDER) {
+        for(int i=worker/4*4;i<worker/4*4+4;i++)
+            if(kind[i]==BUILDER) kind[i]=kind[worker];
+        kind[worker]=BUILDER;
+    }
 }
 enum { LAND=120, TRAVEL_END=166, HOP_END=82, BORE_END=154, REPEL_END=226 };
 static struct { int type,src,dst,age; } action;
@@ -148,15 +178,91 @@ static void finish_trip(void) {
     last_moved=j;
     action.type=IDLE;
 }
+// A work site exists only on the same jaw, at the immediate left or right
+// edge of the group being brushed. Both edges can have their own builder.
+static struct { int age,worker,x; } fence[2];
+static int meal,food,chewing;
+static void reset_props(void) {
+    for(int k=0;k<2;k++) {fence[k].age=0;fence[k].worker=-1;}
+    meal=food=-1;
+    chewing=0;
+}
+static void build_sites(int area,unsigned clean) {
+    for(int k=0;k<2;k++) {
+        if(fence[k].age) {fence[k].age++;continue;}
+        int inner=(area/3)*12+(k?3:0),outer=(area/3)*12+(k?8:4);
+        int i=area==inner/4?outer:area==outer/4?inner:-1;
+        if(i<0 || (clean&(1u<<(i/4))) || kind[i]!=BUILDER) continue;
+        fence[k].age=1;
+        fence[k].worker=i;
+        fence[k].x=(positions[inner*2]+positions[outer*2]+1)/2;
+    }
+}
+static int setting_up(int i) {
+    for(int k=0;k<2;k++)
+        if(fence[k].age && fence[k].age<70 && fence[k].worker==i) return 1;
+    return 0;
+}
+static void snack(int area,unsigned clean) {
+    if(meal>=0) {
+        if(++chewing==46) crumb[food]=0;
+        if(chewing>=92) meal=food=-1;
+        return;
+    }
+    for(int i=0;i<24;i++) {
+        if(kind[i]!=HUNGRY || i/4==area || clean&(1u<<(i/4))) continue;
+        if(action.type && action.src==i) continue;
+        int target=food_at(i);
+        if(target>=0) {meal=i;food=target;chewing=0;return;}
+    }
+}
+// Search outward from Mampf until a tooth touching food is found. Remember
+// the first step, then re-evaluate after each landing as the board changes.
+static int pursue(int area,unsigned clean) {
+    if(meal>=0 || action.type) return 0;
+    int start=-1;
+    for(int i=0;i<24;i++)
+        if(kind[i]==HUNGRY && i/4!=area && !(clean&(1u<<(i/4)))) start=i;
+    if(start<0 || food_at(start)>=0) return 0;
+    int queue[24],first[24],method[24],n=1;
+    queue[0]=start;
+    unsigned seen=1u<<start;
+    for(int h=0;h<n;h++) {
+        int at=queue[h];
+        for(int k=0;k<3;k++) {
+            int dir=k==2?0:k?1:-1;
+            int dest=dir?neighbour(at,dir):(at+12)%24;
+            int type=dir?HOP:at<12?DESCEND:CLIMB;
+            while(dir && dest>=0 && dental[dest]==GAP) {
+                if(dest/4==area || (clean&(1u<<(dest/4)))) {dest=-1;break;}
+                type=VAULT;dest=neighbour(dest,dir);
+            }
+            if(!can_land(dest,clean) || dest/4==area || (seen&(1u<<dest))) continue;
+            if(dest/4!=start/4 && (population(start/4)<2 || population(dest/4)>=3)) continue;
+            first[dest]=at==start?dest:first[at];
+            method[dest]=at==start?type:method[at];
+            if(food_at(dest)>=0) {
+                action.type=method[dest];
+                action.src=start;
+                action.dst=first[dest];
+                action.age=0;
+                return 1;
+            }
+            seen|=1u<<dest;
+            queue[n++]=dest;
+        }
+    }
+    return 0;
+}
 static void start_event(int area,unsigned clean,int mode) {
     int best=-1;
     for(int i=0;i<24;i++) {
-        if(!kind[i] || i/4==area || (clean&(1u<<(i/4)))) continue;
+        if(!kind[i] || i==meal || setting_up(i) || i/4==area || (clean&(1u<<(i/4)))) continue;
         for(int dir=-1;dir<=1;dir++) {
             int dest=dir?neighbour(i,dir):(i+12)%24;
             int type=dir?HOP:(i<12?DESCEND:CLIMB);
             if(mode==0) {
-                if(dir || hole[i]) continue;
+                if(dir || hole[i] || kind[i]==HUNGRY) continue;
                 type=BORE;
                 dest=i;
             } else {
@@ -213,6 +319,8 @@ static void animate(int area,unsigned clean,unsigned frame) {
             action.type=IDLE;
         }
     }
+    build_sites(area,clean);
+    if(frame>=24) snack(area,clean);
     if(player>=0 && ++playtime>=192) player=-1;
     if(!action.type && player<0) {
         if(frame==125 || (frame==1210 && round_seconds()>=24)) {
@@ -221,9 +329,9 @@ static void animate(int area,unsigned clean,unsigned frame) {
                 player=loose_player(area,clean,0,-1);
             if(player>=0) previous_player=player;
             playtime=0;
-            if(player<0) start_event(area,clean,pick(frame==125?2:3));
+            if(player<0 && !pursue(area,clean)) start_event(area,clean,pick(frame==125?2:3));
         }
-        if(frame==470) start_event(area,clean,2);
+        if(frame==470 && !pursue(area,clean)) start_event(area,clean,2);
         if(frame==840) start_event(area,clean,clean?3:1);
     }
 }
@@ -266,7 +374,7 @@ static void put(int tile,int x,int y,int size,int flip) {
     obj->tile=tile;
     if(tile>=BUGS && tile<SHINE) {
         obj->y&=~0x2000;
-        obj->tile|=((tile-BUGS)/48)<<12;
+        obj->tile|=((tile-BUGS)/ROLE_TILES)<<12;
     }
 }
 static void sprite(int tile,int x,int y) {put(tile,x-7,y-7,S16,0);}
@@ -420,6 +528,43 @@ static void play_loose(int i) {
     }
     for(int s=-1;s<=1;s+=2) cord(ax+s*5,top,px+s*6,py+1);
 }
+static void roadworks(int area) {
+    for(int k=0;k<2;k++) {
+        int age=fence[k].age;
+        if(!age || age<12) continue;
+        int i=fence[k].worker;
+        int x=mix(positions[2*i],fence[k].x,ease(age-12,32));
+        int y=area<3?62:114;
+        int u=age-12;
+        if(u<32) y-=u*(32-u)/48;
+        else if(u<44) y+=(u-32)*(44-u)/15;
+        if(age<48) x+=(x<positions[2*i]?1:-1);
+        sprite(FENCE+8*((age/19)&1),x,y);
+        if(age>=43 && age<54) {
+            put(TICKS,x-14,y-7,S8,FLIPX);
+            put(TICKS,x+8,y-7,S8,0);
+        }
+    }
+}
+static void munch(int i) {
+    int a=chewing,x=positions[2*i],y=positions[2*i+1];
+    int cx=(positions[2*food]+positions[2*food+2])/2;
+    int cy=(positions[2*food+1]+positions[2*food+3])/2+(i<12?2:-2);
+    int dir=cx<x?-1:1;
+    int lean=ease(a,26)-ease(a-52,28);
+    x+=dir*mix(0,3,lean);
+    y+=mix(0,3,lean);
+    if(a>=46 && a<82) y+=tri(a,4)/3;
+    if(a<46) {
+        int p=ease(a-12,34);
+        int fx=mix(cx,x+dir*5,p),fy=mix(cy,y-3,p);
+        put(CRUMB+2*(crumb[food]-1),fx-3,fy-3,S8,0);
+    }
+    if(a>=46 && a<59) put(TICKS,x+(dir>0?7:-14),y-6,S8,dir>0?0:FLIPX);
+    if(i==king) sprite(CROWN,x,y-14);
+    int pose=a<46?0:a<82?1+((a/6)&1):2;
+    put(BITE+pose*8,x-7,y-12,S16,dir<0?FLIPX:0);
+}
 static void actor(int i,int state,int selected,unsigned frame,int hits,unsigned phase) {
     int id=kind[i],x=positions[i*2],y=positions[i*2+1];
     unsigned t=anim_clock+i*37;
@@ -534,6 +679,14 @@ static void actor(int i,int state,int selected,unsigned frame,int hits,unsigned 
             }
             if(age>=LAND && age<LAND+14) bob=(age-LAND)*(LAND+14-age)/24;
         }
+    } else if(id==BUILDER && (state==RUN || state==PAUSE) && !selected && setting_up(i)) {
+        special=GRIP+32+8*((frame>>3)&1);
+        int dir=0;
+        for(int k=0;k<2;k++) if(fence[k].age && fence[k].worker==i)
+            dir=fence[k].x>x?1:-1;
+        flip=dir>0?0:FLIPX;
+        x-=dir;
+        bob=tri(frame>>1,4)/2;
     } else if(!selected && (state==RUN || state==CHOOSE || state==READY)) {
         if(id==2 && (t%320)<132) {
             pose=2;
@@ -563,10 +716,10 @@ static void actor(int i,int state,int selected,unsigned frame,int hits,unsigned 
         if(tool==2 && age>=28 && age<112) drop+=tri(age,4)/2;
         sprite(DRILL,x+5,y+2+drop+bob);
     }
-    int tile=special?special:BUGS+8*(6*(id-1)+pose);
+    int tile=special?special:BUGS+4*(6*(id-1)+pose);
     put(tile,x-7,y-12+bob,S16,flip);
     if(selected && (state==RUN || state==PAUSE))
-        oam[used-1].tile=tile|((5+i%4)<<12);
+        oam[used-1].tile=tile|((ROLES+i%4)<<12);
     if(gear) equipment(gear,i,action.age);
 }
 // One count per pass at the centre of each tooth, in either direction.
@@ -577,22 +730,21 @@ static unsigned contacts(int i,unsigned phase) {
     unsigned count=phase/PASS;
     return count+((count&1)?pos<=centre:pos>=centre);
 }
-static unsigned enamel_stage(int i,int state,int area,unsigned clean,unsigned phase,unsigned frame) {
+static unsigned enamel_stage(int i,int state,int area,unsigned clean,unsigned phase) {
     if(dental[i]==GAP) return 0;
     if(clean&(1u<<(i/4))) return PASSES;
     if(i/4!=area) return 0;
-    if(state==CHOOSE && BLINK) return (frame/36)%2?PASSES:0;
     if(state==RUN || state==PAUSE) return contacts(i,phase);
     return 0;
 }
-static void set_colours(int state,int area,unsigned clean,unsigned phase,unsigned frame) {
+static void set_colours(int state,int area,unsigned clean,unsigned phase) {
     for(int i=0;i<24;i++) {
-        unsigned n=enamel_stage(i,state,area,clean,phase,frame);
+        unsigned n=enamel_stage(i,state,area,clean,phase);
         for(int k=0;k<6;k++) BG[1+i*6+k]=shades[n*6+k];
         if((state==RUN || state==PAUSE) && area==i/4 && kind[i] && n<resistance[i]){
             unsigned fade=n*11/(resistance[i]-1);
             const u16 *bank=fades+((kind[i]-1)*12+fade)*16;
-            copy(bank,0x05000200+(5+i%4)*32,32);
+            copy(bank,0x05000200+(ROLES+i%4)*32,32);
         }
     }
 }
@@ -623,6 +775,13 @@ static void meters(int state,int area,unsigned clean,unsigned steps) {
     }
     visible=1;
 }
+// Keep the worker visible over the brush handle while the sign is up.
+static int guarding(int i) {
+    if(kind[i]!=BUILDER || (action.type && action.src==i)) return 0;
+    for(int k=0;k<2;k++)
+        if(fence[k].age && fence[k].worker==i) return 1;
+    return 0;
+}
 static void residents(int area,unsigned clean,int state,unsigned frame,unsigned ticks,unsigned phase) {
     for(int i=0;i<24;i++) {
         int x=positions[2*i],y=positions[2*i+1];
@@ -651,11 +810,11 @@ static void residents(int area,unsigned clean,int state,unsigned frame,unsigned 
                 continue;
             }
         }
-        if(crumb[i] && hits<3+2*crumb[i]) {
+        if(crumb[i] && i!=food && hits<3+2*crumb[i]) {
             int cx=(x+positions[2*i+2])/2,cy=(y+positions[2*i+3])/2;
             put(CRUMB+2*(crumb[i]-1),cx-3,cy-3+(i<12?2:-2),S8,0);
         }
-        if(kind[i] && i!=player && !(action.type && action.src==i)) actor(i,state,selected,frame,hits,phase);
+        if(kind[i] && !guarding(i) && i!=meal && i!=player && !(action.type && action.src==i)) actor(i,state,selected,frame,hits,phase);
         if(hole[i]) {
             int small=small_hole[i];
             put(HOLE+8*small,x+tilt(i)-7,y-4-small,S16,i%2?FLIPX:0);
@@ -776,9 +935,9 @@ static void selector(int area,unsigned clean,unsigned frame) {
     int n=0;
     for(unsigned m=clean&~skipped();m;m>>=1) n+=m&1;
     int bounce=tri(frame>>2,4)/2;
-    int y=BLINK?70:75;
+    int y=75;
     put(POINTER,cx[area%3]-7,area<3?y+bounce:149-y-bounce,S16,area<3?0:FLIPY);
-    if(!BLINK) guide(area);
+    guide(area);
     sprite(STAR,189,151);
     put(NUM+8*n,199,145,S16,0);
     put(NUM+8*n_areas(),221,145,S16,0);
@@ -895,7 +1054,7 @@ static void draw(int state,int area,unsigned clean,unsigned ticks,unsigned frame
     if(state==SETUP) {
         int n=n_bugs();
         for(int i=0;i<n;i++) {
-            int tile=BUGS+48*(i%5)+8*(((frame+i*7)>>4)&1);
+            int tile=BUGS+ROLE_TILES*(i%ROLES)+4*(((frame+i*7)>>4)&1);
             sprite(tile,120+(2*i-n+1)*10,131+tri((frame>>1)+i*4,4)/2);
         }
     } else if(state!=OPTIONS && state!=EDIT) {
@@ -905,6 +1064,14 @@ static void draw(int state,int area,unsigned clean,unsigned ticks,unsigned frame
         if(state==DONE) {button(65+tri(frame>>2,4)/2);celebration(frame);}
         // OAM entries with smaller indices cover later entries. Keep a travelling
         // character in front of the handle, even while crossing the midline.
+        if(state==RUN || state==PAUSE) {
+            roadworks(area);
+            for(int k=0;k<2;k++) {
+                int i=fence[k].worker;
+                if(fence[k].age && guarding(i)) actor(i,state,0,frame,0,phase);
+            }
+            if(meal>=0) munch(meal);
+        }
         if(player>=0) play_loose(player);
         if(action.type) actor(action.src,state,0,frame,0,phase);
         if(state==RUN) scrub(area,phase,frame);
@@ -919,7 +1086,7 @@ static void draw(int state,int area,unsigned clean,unsigned ticks,unsigned frame
     vblank();
     copy(oam,0x07000000,sizeof(oam));
     screens(state,area);
-    set_colours(state,area,clean,phase,frame);
+    set_colours(state,area,clean,phase);
     meters(state,area,clean,progress);
     REG(0)=0x1140;
 }
@@ -927,6 +1094,7 @@ static void reset_game(void) {
     rng=night=snacks=focus=anim_clock=0;
     seconds[0]=25;seconds[1]=2;seconds[2]=5;
     action.type=IDLE;
+    reset_props();
     brush_tooth=-1;
     player=previous_player=-1;playtime=0;edit_pos=5;setting=0;
     for(int i=0;i<24;i++) {kind[i]=0;dental[i]=FIRM;painted[i]=0;}
@@ -1027,6 +1195,7 @@ void game(void) {
                         resistance[i]=present?strength:12;
                         if(present) strength-=2;
                     }
+                    reset_props();
                     state=RUN;
                     frame=0;
                     blip(1750,0x17,5);
@@ -1049,7 +1218,7 @@ void game(void) {
             if(ticks>=duration) {
                 clean|=1u<<area;
                 ticks=frame=0;
-                action.type=IDLE;player=-1;escaped=0;
+                action.type=IDLE;player=-1;escaped=0;reset_props();
                 if(clean==ALL) {
                     state=DONE;
                     blip(1770,0x27,8);

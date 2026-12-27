@@ -1,14 +1,8 @@
-# Zahnputzzeit 9
+# Zahnputzzeit 10
 
-Öffne eine der beiden Dateien in einem Game-Boy-Advance-Emulator wie mGBA.
-
-- **Zahnputzzeit-9-Bogen.gba** markiert die gewählte Gruppe mit einem
-  blauen Bogen und zwei Punkten. Die Zahnfarbe bleibt sichtbar.
-- **Zahnputzzeit-9-Blinken.gba** lässt die gewählte Gruppe etwa alle
-  0,6 Sekunden zwischen ungeputzt und sauber wechseln. Der blaue Pfeil
-  bleibt dabei sichtbar.
-
-Beide Markierungen dienen nur der Auswahl. Sobald du mit **A** bestätigst,
+Öffne **Zahnputzzeit-10.gba** in einem Game-Boy-Advance-Emulator wie mGBA.
+Ein blauer Bogen mit zwei Punkten und ein Pfeil markieren den gewählten
+Bereich. Die Zahnfarbe bleibt sichtbar. Sobald du mit **A** bestätigst,
 beginnt die Gruppe ungeputzt. Jeder Zahn wird beim Überstreichen der Mitte
 um eine von zwölf Stufen heller. Die Zahnmännchen werden mit jedem Treffer
 blasser. Augen und Konturen bleiben dunkel. Fertige Bereiche bleiben weiß.
@@ -74,6 +68,19 @@ die Zahl der vorhandenen Zähne begrenzt.
 - Ungeputzte Zähne haben einen warmen Farbton. Zwischen manchen Zähnen
   steckt etwas zu essen. Nach einigen Bürstenstrichen verschwinden die
   Reste. Fertige Bereiche strahlen weiß und glitzern.
+- Der orange Bauarbeiter trägt einen gelben Helm. Sitzt er auf dem
+  Nachbarzahn direkt links oder rechts vom aktiven Bereich, stellt er
+  eine rot-weiße Baustellenabsperrung mit Warnleuchten auf. Sie bleibt
+  bis zum Ende dieses Abschnitts stehen. An beiden Rändern kann gleichzeitig
+  gebaut werden. Die Bürste erreicht weiter alle Zähne.
+- Mampf ist rot und trägt eine weiße Kochmütze. Während du putzt,
+  sucht er in den anderen ungeputzten Bereichen einen freien Weg zu
+  Essensresten. Sitzt er neben einem Krümel, schnappt er ihn sich
+  und kaut mit vollen Backen. Der Krümel verschwindet. Sein Zahn
+  muss trotzdem noch geputzt werden.
+- Mampf und der Bauarbeiter zählen zu den üblichen 6, 8 oder 10 Figuren.
+  Die Rollen von Rosa und Blau auf Wackelzähnen bleiben erhalten. Bei
+  sehr vielen Lücken oder Wackelzähnen können Plätze für die beiden fehlen.
 - Rosa rüttelt am Wackelzahn. Blau baut sich eine Schaukel. Wer auf dem
   Wackelzahn sitzt, kann von Runde zu Runde wechseln. Lass den Bereich
   kurz ausgewählt, um den beiden zuzusehen.
@@ -108,8 +115,7 @@ python3 -m pip install ziglang==0.13.0 Pillow
 make ZIG="python3 -m ziglang"
 ```
 
-Der Build erzeugt `Zahnputzzeit.gba` mit Bogen und `Zahnputzzeit-Blinken.gba`
-mit blinkender Auswahl. Die Datei `game.c` steuert Spiel,
+Der Build erzeugt `Zahnputzzeit.gba`. Die Datei `game.c` steuert Spiel,
 Animationen und Timer. `art.py` zeichnet die Grafiken und erzeugt Paletten,
 Hintergrundkacheln und Sprites. `startup.s`, `gba.ld` und `header.py` bilden
 Startcode, Speicherlayout und ROM-Header. Der Build braucht keine
@@ -119,11 +125,13 @@ externen Grafiken und kein externes BIOS.
 
 `make check-motion` testet die Bewegungslogik, die Zeitberechnung, Lücken,
 die Flucht und beide Wackelzahn-Animationen mit einem lokalen C-Compiler.
+Weitere Prüfungen decken die Grenzen für Absperrungen, die Suche nach
+Essensresten, das Kauen und den Schutz geputzter Bereiche ab.
 Der Test prüft die Bürste für alle 480 spielbaren Kombinationen aus
 Bereich und Zahnzuständen. Der zusätzliche Emulatortest mit Zahnplan
 prüft die Kippbewegung beider Kiefer und das Abheben über der Lücke.
 Mit den Entwicklungsdateien von libmgba 0.10.5 startet `make check`
-je einen vollständigen Durchlauf pro Auswahlvariante. Dabei prüft der
+je einen Durchlauf mit Standardwerten und mit eigenem Zahnplan. Dabei prüft der
 Test auch die Helligkeitsstufen pro Zahn und die Farbstufen der Figuren.
 Für alle sechs Kombinationen
 und einen zusätzlichen Durchlauf mit eigenen Zeiten und Zahnplan nach
