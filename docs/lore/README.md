@@ -62,4 +62,4 @@ bisschen weißer. Die Putzrunde siehst du hier in vierfachem Tempo.
 Die kleinen Geschichten und Sprüche geben den Figuren eine Stimme.
 Unter **Im Spiel** steht jeweils, was du im Mund tatsächlich beobachten kannst.
 
-[Zur Grafikübersicht](../../assets/README.md) · [Zur Spielanleitung](../../gba/README.md)
+[Zu den Spielmechaniken](../mechanics/README.md) · [Zur Grafikübersicht](../../assets/README.md) · [Zur Spielanleitung](../../gba/README.md)

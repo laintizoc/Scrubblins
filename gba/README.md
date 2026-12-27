@@ -84,6 +84,9 @@ die Zahl der vorhandenen Zähne begrenzt.
 
 ## Im Mund
 
+Die [Spielmechaniken](../docs/mechanics/README.md) erklären, wie das Spiel
+die Figuren verteilt, Treffer zählt und Aktionen auswählt.
+
 - Ungeputzte Zähne haben einen warmen Farbton. Zwischen manchen Zähnen
   steckt etwas zu essen. Nach einigen Bürstenstrichen verschwinden die
   Reste. Fertige Bereiche strahlen weiß und glitzern.
