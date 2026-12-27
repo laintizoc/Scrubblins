@@ -16,11 +16,13 @@ anderer.
 
 ## Im Spiel
 
-![Grüns Posen](../characters/roles/shy.png)
-
 Wenn der blaue Bogen seinen Bereich markiert, zittert Grün. Sitzt er direkt
 an der Grenze, kann er noch schnell in den nächsten Bereich hüpfen. Dafür
 muss der Zahn gleich neben ihm frei, vorhanden und ungeputzt sein.
 Glitzert er schon, bleibt Grün lieber sitzen.
 
-[Alle Scrubblins](README.md)
+| Mitten im Bereich | Am Rand des Bereichs |
+| :---: | :---: |
+| ![Grün zittert, sobald der blaue Bogen unter seinem Zahn erscheint.](gifs/zittern.gif) | ![Grün flüchtet mit einem Satz aus dem markierten Bereich.](gifs/flucht.gif) |
+
+[Grüns Posen](../characters/roles/shy.png) · [Alle Scrubblins](README.md)

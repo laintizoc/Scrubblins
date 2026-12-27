@@ -26,4 +26,8 @@ Die Figur behält ihre Persönlichkeit und nimmt die Krone bei einem
 Zahnwechsel mit. Beim vierten Bürstentreffer fliegt sie in einem
 kleinen Bogen davon. Für einen Augenblick glitzert es noch.
 
+| Die Krone reist mit | Der vierte Treffer |
+| :---: | :---: |
+| ![Blau hüpft mit der Krone auf den Nachbarzahn.](gifs/koenigssprung.gif) | ![Die Bürste fegt die Krone in einem Bogen von Blaus Kopf.](gifs/krone.gif) |
+
 [Alle Scrubblins](README.md)

@@ -12,11 +12,11 @@ Zahn fährt. Manchmal verpasst Lila im Schlaf die eigene Haltestelle.
 
 ## Im Spiel
 
-![Lilas Posen](../characters/roles/sleepy.png)
-
 Ein kleines [Z](../sprites/sleep.png) steigt über Lila auf. Ein Nickerchen
 dauert ungefähr zwölf Sekunden. In dieser Zeit bleibt Lila am Platz.
 Wählst du den Bereich aus, ist Lila schlagartig wach. Aus dem Z wird ein
 Ausrufezeichen.
 
-[Alle Scrubblins](README.md)
+![Lila schläft, bis der blaue Bogen ihren Bereich markiert. Dann schreckt sie hoch.](gifs/aufwachen.gif)
+
+[Lilas Posen](../characters/roles/sleepy.png) · [Alle Scrubblins](README.md)

@@ -16,11 +16,13 @@ Am schönsten findet sie es, wenn sogar der höchst ernsthafte
 
 ## Im Spiel
 
-![Rosas Posen](../characters/roles/rosa.png)
-
 Rosa zeigt ihren [frechen Tanz](../characters/sway.png) besonders gern,
 wenn du ihren Bereich auswählst. Auf einem Wackelzahn packt sie mit
 beiden Händen zu und rüttelt daran. [Blau](akrobat.md) würde aus demselben
 Zahn lieber eine Schaukel machen.
 
-[Alle Scrubblins](README.md)
+| Guck mal hier! | Der wackelt ja wirklich! |
+| :---: | :---: |
+| ![Rosa dreht sich bei der Auswahl um und wackelt mit dem Po.](gifs/frechdachs.gif) | ![Rosa rüttelt mit beiden Händen am Wackelzahn.](gifs/ruetteln.gif) |
+
+[Rosas Posen](../characters/roles/rosa.png) · [Alle Scrubblins](README.md)
