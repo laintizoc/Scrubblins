@@ -1,0 +1,354 @@
+"""Draw the pixel art and pack it into 8-bit GBA tiles. No external assets."""
+from PIL import Image, ImageDraw
+from pathlib import Path
+
+out = Path('build/art.h').open('w')
+def array(name,data,size=1):
+    tp = 'unsigned short' if size==2 else 'unsigned char'
+    print(f'static const {tp} {name}[] __attribute__((aligned(4))) = {{',file=out)
+    for i in range(0,len(data),32):
+        print(','.join(map(str,data[i:i+32]))+',',file=out)
+    print('};',file=out)
+
+def tiles(im):
+    return b''.join(im.crop((x,y,x+8,y+8)).tobytes()
+        for y in range(0,im.height,8) for x in range(0,im.width,8))
+
+# Reserve independent palette banks for the six groups of teeth and meter.
+enamel = '4c4979 88a9d8 bce1f6 e4f7ff ffffff ffffff'.split()
+lit = 'b7572b ff952f ffce40 fff28b fff8c1 ffffff'.split()
+clean = '3e7d9d 6fcfe5 a1f2f4 e0ffff ffffff ffffff'.split()
+pal = ['000000']+enamel*6+['39426a']*96
+def col(c):
+    if isinstance(c,int): return c
+    if c not in pal[133:]: pal.append(c)
+    return pal.index(c,133)
+
+def rgb(c):
+    r,g,b=bytes.fromhex(c)
+    return (b>>3)*1024+(g>>3)*32+(r>>3)
+def box(x,y,x1,y1,c,r=0):
+    if r: d.rounded_rectangle((x,y,x1,y1),radius=r,fill=col(c))
+    else: d.rectangle((x,y,x1,y1),fill=col(c))
+def oval(x,y,x1,y1,c):
+    d.ellipse((x,y,x1,y1),fill=col(c))
+def poly(points,c):
+    d.polygon(points,fill=col(c))
+def line(points,c,w=1):
+    d.line(points,fill=col(c),width=w)
+def p(x,y,c):d.point((x,y),fill=col(c))
+def canvas(w,h):
+    global im,d
+    im=Image.new('P',(w,h))
+    d=ImageDraw.Draw(im)
+
+navy='19204b'
+ink='291d50'
+sea='107eac'
+white='ffffff'
+sun='ffdf43'
+aqua='62f8e6'
+font={
+'A':'0e11111f111111','B':'1e11111e11111e','C':'0f10101010100f',
+'D':'1e11111111111e','E':'1f10101e10101f','F':'1f10101e101010',
+'G':'0f10101711110f','H':'1111111f111111','I':'0e04040404040e',
+'J':'0702020212120c','K':'11121418141211','L':'1010101010101f',
+'M':'111b1515111111','N':'11191915131311','O':'0e11111111110e',
+'P':'1e11111e101010','Q':'0e11111115120d','R':'1e11111e141211',
+'S':'0f10100e01011e','T':'1f040404040404','U':'1111111111110e',
+'V':'111111110a0a04','W':'1111111515150a','X':'11110a040a1111',
+'Y':'11110a04040404','Z':'1f01020408101f','!':'04040404040004',
+'0':'0e11111111110e','1':'040c040404040e','2':'1e01010e10101f',
+'3':'1e01010e01011e','4':'02060a121f0202','5':'1f10101e01011e',
+'6':'0e10101e11110e','7':'1f010204080808','8':'0e11110e11110e',
+'9':'0e11110f01010e',':':'00040400040400',' ':'00000000000000'
+}
+def width(s,z=2):
+    return sum(4 if a==' ' else 3 if a=='!' else 6 for a in s)*z-z
+def label(x,y,s,c,z=2,b=0):
+    for a in s:
+        if a=='!':x-=2*z
+        for row,v in enumerate(bytes.fromhex(font[a])):
+            for i in range(5):
+                if v&(16>>i):
+                    box(x+i*z,y+row*z,x+i*z+z-1+b,y+row*z+z-1,c)
+        x+=(4 if a==' ' else 5 if a=='!' else 6)*z
+
+def bubble(x,y,r):
+    oval(x-r,y-r,x+r,y+r,'96f9ff')
+    oval(x-r+1,y-r+1,x+r-1,y+r-1,'48d9ec')
+    oval(x-r+2,y-r+1,x+r-1,y+r-3,'62eaf1')
+    box(x-r//2-1,y-r//2-1,x-r//2+1,y-r//2,white,1)
+    p(x+1,y+r-1,white)
+def glint(x,y,r,c):
+    for i in range(-r,r+1):
+        a=max(0,r-abs(i)*3)
+        box(x-a,y+i,x+a,y+i,c)
+def mouth():
+    # Draw a symmetric contour with a slight cupid's bow in the upper lip.
+    def layer(top,bot,c):
+        curve=top+bot[::-1]
+        poly(curve,c)
+        poly([(239-x,y) for x,y in curve],c)
+    layer([(5,73),(9,64),(19,55),(45,42),(79,34),(120,35)],
+          [(5,81),(13,97),(26,111),(46,122),(75,132),(99,138),(120,139)],'21b5d5')
+    layer([(5,69),(8,62),(15,56),(28,49),(52,38),(77,30),(92,28),(102,28),(120,31)],
+          [(5,77),(9,88),(16,100),(30,112),(51,123),(72,130),(98,135),(120,136)],ink)
+    layer([(8,69),(11,63),(18,57),(36,48),(57,39),(78,33),(92,31),(104,31),(120,34)],
+          [(8,77),(12,87),(20,99),(32,110),(54,121),(73,127),(98,132),(120,133)],'c53060')
+    layer([(8,69),(12,62),(21,56),(41,47),(65,37),(83,32),(95,31),(103,31),(120,34)],
+          [(8,75),(14,87),(23,98),(38,109),(58,118),(83,126),(103,128),(120,129)],'ff5269')
+    for mirror in (False,True):
+        def stroke(coords,c,w=1):
+            line([(239-x if mirror else x,y) for x,y in coords],c,w)
+        stroke([(23,57),(46,46),(66,38),(85,33),(96,32),(103,32),(117,35)],'ff91a0',2)
+        stroke([(40,49),(54,43),(65,39)],'ffe1cf',2)
+        stroke([(69,38),(74,37)],'ffe1cf',2)
+        stroke([(28,101),(44,111),(61,118),(83,124),(100,126)],'ff8591',3)
+        stroke([(62,118),(71,121),(80,123)],'ffc5b4',2)
+        stroke([(85,124),(90,125)],'ffc5b4',2)
+    layer([(12,70),(19,63),(34,55),(51,48),(77,40),(99,38),(120,39)],
+          [(12,77),(21,91),(37,103),(60,113),(85,119),(104,121),(120,121)],'691b4a')
+    layer([(14,71),(22,64),(37,56),(55,49),(78,42),(99,40),(120,41)],
+          [(14,77),(24,90),(39,101),(62,111),(86,117),(103,119),(120,119)],'f58a94')
+    layer([(15,72),(23,66),(45,57),(75,49),(120,46)],
+          [(15,76),(22,86),(44,99),(70,107),(120,112)],'541839')
+    oval(32,54,207,107,'381736')
+    oval(62,57,177,106,'271432')
+    # Tongue with a central crease
+    layer([(42,96),(55,90),(79,84),(96,83),(110,84),(120,87)],
+          [(42,98),(70,108),(120,112)],'b73465')
+    layer([(52,97),(62,91),(82,86),(103,86),(120,89)],
+          [(52,102),(87,109),(120,110)],'ec5476')
+    oval(79,87,98,90,'ff8194')
+    oval(137,87,150,89,'ff8194')
+    poly([(116,88),(120,95),(124,88)],'b73465')
+
+# Inner edge, outer edge, gum line and biting edge of each half-row.
+teeth=[(120,142,40,67),(142,162,41,66),(162,180,44,67),
+       (180,196,48,69),(196,210,53,71),(210,223,59,75)]
+def tooth(n,side,lower):
+    left,right,top,bottom=teeth[n]
+    c=1+(lower*3+n//2)*6
+    w=right-left
+    h=bottom-top
+    def shape(offset,points):
+        poly([(239-left-x if side==0 else left+x,164-top-y if lower else top+y)
+              for x,y in points],c+offset)
+    shape(0,[(-1,5),(2,1),(6,0),(w-5,0),(w-1,2),(w+1,6),
+             (w,h-3),(w-3,h),(3,h),(0,h-2),(-1,h-5)])
+    shape(1,[(0,5),(3,2),(w-5,1),(w-1,4),(w-1,h-4),(w-3,h-2),
+             (3,h-2),(1,h-3),(0,h-5)])
+    shape(2,[(1,5),(4,2),(w-5,1),(w-2,4),(w-2,h-5),(w-4,h-3),(3,h-3),(1,h-5)])
+    shape(3,[(1,5),(4,2),(w-5,2),(w-3,4),(w-3,h-6),(w-5,h-5),(3,h-5),(1,h-7)])
+    shape(4,[(2,6),(4,4),(w-6,4),(w-4,6),(w-4,h-7),(w-6,h-6),(3,h-6),(2,h-8)])
+    shape(5,[(3,4),(5,3),(7,3),(5,5),(3,7)])
+    return ((239-left-w//2 if side==0 else left+w//2),
+            (164-(top+bottom)//2 if lower else (top+bottom)//2))
+
+canvas(240,160)
+box(0,0,239,159,'54e5e9')
+for x in range(-150,260,26):
+    poly([(x,140),(x+11,140),(x+126,25),(x+115,25)],'60e9ec')
+for x,y,r in [(6,40,11),(30,34,4),(209,34,5),(231,46,9),(237,104,11),
+              (215,118,5),(202,133,8),(21,126,11),(3,108,5),(45,134,3)]:
+    bubble(x,y,r)
+for x,y,r in [(25,48,3),(47,35,3),(9,116,3),(38,124,3),(224,128,4),(222,34,2),(184,132,3)]:
+    glint(x,y,r,white)
+mouth()
+coords={}
+for lower in range(2):
+    for side in range(2):
+        for n in reversed(range(6)):
+            coords[lower,n,side]=tooth(n,side,lower)
+# Footer with six independent 32-pixel progress bars
+box(0,140,239,159,navy)
+box(0,139,239,139,white)
+for i in range(6):
+    x=7+38*i
+    box(x-1,145,x+34,155,'0b1236',4)
+    box(x,146,x+33,154,'6975a0',3)
+    for k in range(32):
+        trim=1 if k in (0,31) else 0
+        box(x+k+1,147+trim,x+k+1,153-trim,37+i*16+k//2)
+bg=im.copy()
+rows=[]
+for part in range(6):
+    n=(part%3)*2
+    for side in range(2):
+        for j in ([1,0] if not side else [0,1]):
+            rows.extend(coords[part//3,n+j,side])
+array('positions',rows)
+array('background',tiles(bg))
+
+headers=[]
+for title in ['ZAHNPUTZZEIT','OBEN VORNE','OBEN MITTE','OBEN HINTEN',
+              'UNTEN VORNE','UNTEN MITTE','UNTEN HINTEN','PAUSE','GESCHAFFT!']:
+    canvas(240,24)
+    box(0,0,239,23,navy)
+    box(0,23,239,23,sea)
+    box(77,4,78,18,'465986')
+    x=159-width(title)//2
+    label(x,6,title,'080d32',b=1)
+    first,_,last=title.partition(' ')
+    if first=='ZAHNPUTZZEIT':first,last='ZAHN','PUTZZEIT'
+    label(x,4,first,white,b=1)
+    if last:label(x+width(first)+(10 if ' ' in title else 2),4,last,sun,b=1)
+    if title in ['GESCHAFFT!','PAUSE']:
+        for i in (x-12,237-x+81+11):
+            glint(i,11,4,sun)
+    headers.extend(tiles(im))
+array('headers',headers)
+array('colors',[rgb(c) for c in enamel+lit+clean+['39426a','43ecce',sun]],2)
+sprites=bytearray()
+def save(name=None):
+    if name: print(f'#define {name} {len(sprites)//32}',file=out)
+    sprites.extend(tiles(im))
+
+for digit in '0123456789:':
+    canvas(16,16)
+    label(0,0,digit,white,b=1)
+    save('NUM' if digit=='0' else None)
+for t in range(5):
+    canvas(16,16)
+    poly([(2,1),(13,1),(13,4),(9,8),(13,11),(13,14),(2,14),(2,11),(6,8),(2,4)],'70cae7')
+    poly([(3,2),(12,2),(12,4),(8,8),(12,11),(12,13),(3,13),(3,11),(7,8),(3,4)],'344b80')
+    for i in range(4):
+        if i>=t:box(4+i,3+i,11-i,3+i,sun)
+        if i<t:box(4+i,12-i,11-i,12-i,sun)
+    if t<4:line([(7,7),(7,11)],sun)
+    box(1,0,14,1,'ffab35')
+    box(1,14,14,15,'ffab35')
+    for y in (0,14):box(2,y,13,y,sun)
+    save('GLASS' if t==0 else None)
+
+# Little residents, each with a separate silhouette, eyes, feet and expression.
+hues=[('59bb39','a6ef3c','dcff6c'),('8650cf','c481ff','e9baff'),
+      ('fa6531','ffac32','ffeb6b'),('048aae','20e2da','92ffef'),
+      ('df4384','ff7ead','ffbfd8')]
+for k,(shadow,mid,hi) in enumerate(hues):
+    for frame in range(3):
+        canvas(16,16)
+        step=frame==1
+        for x,y in [(3,13+step),(10,14-step)]:
+            box(x,y-2,x+2,y,ink,1)
+        if k==0:
+            line([(5,4),(3,1),(2,1)],ink)
+            line([(10,4),(12,1),(13,1)],ink)
+            for x in (2,13):box(x-1,0,x+1,2,ink,1);p(x,1,hi)
+        if k==1:
+            for x in (2,13):
+                box(x-1,1,x+1,6,ink,1)
+                box(x,2,x,5,mid)
+        if k==2:
+            poly([(3,6),(4,1),(6,3),(8,0),(10,3),(12,1),(12,6)],ink)
+            poly([(4,6),(5,3),(6,4),(8,2),(10,4),(11,3),(11,6)],mid)
+        if k==3:
+            box(5,0,10,5,ink,2)
+            box(6,1,9,4,mid,1)
+        if k==4:
+            for x in (4,11):
+                oval(x-2,1,x+2,5,ink);oval(x-1,2,x+1,4,hi)
+        # little waving hands
+        for x,yy in ((0,8-step*2),(13,6+step*2)):
+            box(x,yy,x+2,yy+3,ink,1)
+        r=[4,3,4,5,5][k]
+        box(1,3,14,13,ink,r)
+        box(2,4,13,12,shadow,r-1)
+        box(2,4,13,10,mid,r-1)
+        box(4,4,8,4,hi)
+        if frame==2:
+            for x in (4,9):line([(x,6),(x+2,7),(x,8)],ink)
+        elif k==1:
+            box(5,4,10,9,white,2)
+            box(7+step,5,8+step,8,ink)
+            p(7+step,5,white)
+        elif k==3:
+            for x in (4,9):line([(x,8),(x+1,6),(x+2,8)],ink)
+        else:
+            for x in (3,9):
+                box(x,5,x+3,8,white,1)
+                box(x+1+step,6,x+2+step,8,ink)
+        if k==2 or frame==2:box(7,10,8,11,ink)
+        else:
+            line([(5,9),(6,10),(9,10),(10,9)],ink)
+            if k==0 or k==3:box(7,11,8,11,white)
+        p(3,9,'ff6c80');p(12,9,'ff6c80')
+        save('BUGS' if k==frame==0 else None)
+for i in range(3):
+    canvas(16,16)
+    radius=3+2*i
+    for dy in range(-radius,radius+1):
+        a=max(1,radius-2*abs(dy))
+        if abs(dy)==radius:a=0
+        box(7-a,7+dy,7+a,7+dy,'13aada')
+    glint(7,7,radius-1,white)
+    glint(7,7,i+1,'ffce32')
+    save('SHINE' if i==0 else None)
+for i in (2,3,4,6):
+    canvas(16,16)
+    oval(7-i,7-i,7+i,7+i,'128cc9')
+    oval(8-i,8-i,6+i,6+i,white)
+    if i>=3:
+        oval(9-i,9-i,5+i,5+i,'91f6ff')
+        box(9-i,10-i,10-i,11-i,white)
+        p(6+i,7,'39d0ed')
+        if i>=4:box(7-i+2,7-i+2,7-i+4,7-i+3,white,1)
+    save('FOAM' if i==2 else None)
+# A brush facing up, reflected in hardware for the other three directions
+canvas(96,32)
+box(2,11,74,21,ink,5)
+box(3,12,73,20,sea,4)
+box(4,12,72,18,aqua,3)
+box(6,12,69,14,white,1)
+box(36,9,90,23,ink,6)
+box(37,10,89,22,'ee7032',5)
+box(38,10,88,20,sun,4)
+box(41,11,83,12,'fffbb4',1)
+for x in range(45,68,5):
+    line([(x,14),(x-2,18)],'fa9628',2)
+box(4,3,22,14,ink,2)
+for i in range(6):
+    x=5+i*3
+    box(x,4+(i%2),x+2,13,'68bfea')
+    box(x,4+(i%2),x+1,11,white if i%3 else aqua)
+box(3,14,24,16,white,1)
+box(4,17,25,18,aqua,1)
+oval(78,13,84,19,'ee7032')
+oval(79,14,83,18,ink)
+oval(80,15,82,17,0)
+whole=im
+im=whole.crop((0,0,64,32));save('BRUSH')
+im=whole.crop((64,0,96,32));save('HANDLE')
+canvas(16,16)
+for x in [3,10]:
+    line([(x,7),(x+1,5),(x+2,5),(x+3,7)],navy)
+    box(x-1,9,x+2,10,'ff91a0',1)
+line([(5,10),(7,12),(9,12),(11,10)],navy)
+save('SMILE')
+for title in ['START','WEITER','NOCH MAL']:
+    canvas(128,32)
+    w=width(title)+29
+    x=(128-w)//2
+    box(x-2,3,x+w+2,30,ink,11)
+    box(x,5,x+w,28,'e26b27',9)
+    box(x,4,x+w,25,sun,9)
+    box(x+5,5,x+w-5,6,'fff799',1)
+    poly([(x+9,9),(x+9,20),(x+17,15),(x+17,14)],navy)
+    label(x+22,8,title,navy,b=1)
+    whole=im
+    im=whole.crop((0,0,64,32));save('BUTTON' if title=='START' else None)
+    im=whole.crop((64,0,128,32));save()
+canvas(16,16)
+poly([(7,0),(10,5),(15,6),(12,10),(12,15),(7,13),(2,15),(3,10),(0,6),(5,5)],ink)
+poly([(7,2),(9,6),(13,7),(10,10),(11,13),(7,11),(4,13),(5,10),(2,7),(6,6)],sun)
+box(6,6,7,7,white)
+save('STAR')
+for i,c in enumerate([sun,'ff6c80',aqua,'bc84ff']):
+    canvas(8,8)
+    line([(1,2),(5,5)],c,3)
+    save('CONFETTI' if not i else None)
+assert len(pal)<=256 and len(sprites)<=32768
+array('sprites',sprites)
+array('palette',[rgb(c) for c in pal],2)
+print(f'{len(pal)} colors, {len(sprites)}/32768 sprite bytes')
