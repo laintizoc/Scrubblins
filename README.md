@@ -72,3 +72,22 @@ Ab `v12` heißt das Projekt **Scrubblins**.
 
 Das Spiel begleitet das Putzen ohne Kamera und erkennt keine Putzbewegungen.
 Die Nasch-Zuschläge sind eine Spielregel. Echte Löcher lassen sich nicht wegputzen.
+
+## Lizenz und Beiträge
+
+Für den projekteigenen Code, die Grafiken, Animationen, Spieltexte und
+Dokumentation gilt die [PolyForm Noncommercial License 1.0.0](LICENSE).
+Sie erlaubt unter anderem, Scrubblins für nichtkommerzielle Zwecke zu
+nutzen, zu verändern und weiterzugeben. Die genauen Erlaubnisse, auch für
+bestimmte Einrichtungen, stehen im [Lizenztext](LICENSE). Rechte Dritter
+bleiben unberührt.
+
+Lege bei einer Weitergabe die Lizenz oder den
+[offiziellen Lizenzlink](https://polyformproject.org/licenses/noncommercial/1.0.0)
+und etwaige vorgeschriebene Hinweise bei. Das gilt auch für eine einzelne ROM.
+
+Für Beiträge zum offiziellen Projekt gibt es eine separate
+[Beitragsvereinbarung](CLA.md). Sie erlaubt der Projektleitung, eingereichte
+Beiträge auch in kommerziellen Scrubblins-Produkten zu verwenden.
+Die Beitragenden behalten ihr Urheberrecht. Wie du deine Zustimmung
+dokumentierst, steht in [CONTRIBUTING.md](CONTRIBUTING.md).

@@ -19,7 +19,8 @@
 ## Vor einer öffentlichen Veröffentlichung
 
 - [ ] Den Arbeitstitel auf ältere Rechte für Spiele und Software prüfen.
-- [ ] Die Lizenz für Code und Grafiken festlegen und den GBA-Startheader prüfen.
+- [x] Die Lizenz für Code und Grafiken festlegen und die Beitragsvereinbarung ergänzen.
+- [ ] Den GBA-Startheader auf Rechte Dritter prüfen.
 - [ ] Die ROM in einem zweiten Emulator mit normaler Geschwindigkeit testen.
 
 ## Bewusst offen
