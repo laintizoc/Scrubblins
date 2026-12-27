@@ -10,6 +10,7 @@ allein erscheinen deshalb nicht im Spiel und werden beim Export überschrieben.
 
 | Ordner | Inhalt |
 | --- | --- |
+| [lore](lore/) | Geschichten und Persönlichkeiten der sechs Scrubblins und die Rolle des Königs |
 | [characters](characters/) | Einzelne Bewegungsphasen und Reaktionen aller Figuren |
 | [characters/roles](characters/roles/) | Ein Blatt pro Figur, jeweils sechs Bilder pro Zeile |
 | [sprites](sprites/) | Bürste, Zähne, Krümel, Löcher, Werkzeug, Seil, Leiter, Schaum, Symbole und Effekte |
@@ -27,12 +28,12 @@ Spritebögen. Die Zeilen der gemeinsamen Figurenbögen folgen dieser Reihenfolge
 
 | Zeile | Datei | Rolle |
 | --- | --- | --- |
-| 1 | [shy](characters/roles/shy.png) | Angsthase |
-| 2 | [sleepy](characters/roles/sleepy.png) | Schlafmütze |
-| 3 | [builder](characters/roles/builder.png) | Bauarbeiter |
-| 4 | [acrobat](characters/roles/acrobat.png) | Akrobat |
-| 5 | [rosa](characters/roles/rosa.png) | Frechdachs |
-| 6 | [mampf](characters/roles/mampf.png) | Mampf |
+| 1 | [shy](characters/roles/shy.png) | [Angsthase](lore/angsthase.md) |
+| 2 | [sleepy](characters/roles/sleepy.png) | [Schlafmütze](lore/schlafmuetze.md) |
+| 3 | [builder](characters/roles/builder.png) | [Bauarbeiter](lore/bauarbeiter.md) |
+| 4 | [acrobat](characters/roles/acrobat.png) | [Akrobat](lore/akrobat.md) |
+| 5 | [rosa](characters/roles/rosa.png) | [Frechdachs](lore/rosa.md) |
+| 6 | [mampf](characters/roles/mampf.png) | [Mampf](lore/mampf.md) |
 
 In jedem Rollenblatt zeigt die obere Reihe die sechs Grundposen. Unten folgen
 zwei Auswahlreaktionen, zwei Griffposen, Ekel und Seitenansicht. Die Spezialposen
