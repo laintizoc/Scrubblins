@@ -8,7 +8,7 @@ immer blasser. Für jeden fertigen Bereich gibt es einen Stern.
 
 ![Scrubblins im Emulator mit Bereichswahl und Wechsel von der Kaufläche zur Vorderseite](docs/animations/scrubblins-de.gif)
 
-[English](README.en.md) · [Spielanleitung](gba/README.md) · [Grafiken](assets/README.md) · [Roadmap](ROADMAP.md)
+[Spielanleitung](gba/README.md) · [Grafiken](assets/README.md) · [Roadmap](ROADMAP.md)
 
 ## Eine Runde spielen
 
