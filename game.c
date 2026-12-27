@@ -292,9 +292,24 @@ static int path_position(unsigned phase) {
     int pos=phase%PASS;
     return (phase/PASS)&1 ? PASS-1-pos : pos;
 }
-// Scale in two steps to keep all products in 32 bits.
-static unsigned sweep_phase(unsigned ticks) {
-    return (ticks*(PASSES*8))/(duration/512);
+// Keep twelve equal-length traversals. Within one traversal a loose tooth
+// gets three time units and a normal tooth or gap gets two. Use the same
+// position for contact, foam and the residents' existing hit counter.
+static unsigned sweep_phase(int area,unsigned ticks) {
+    unsigned phase=(ticks*(PASSES*8))/(duration/512);
+    int base=area*4,weight=8;
+    for(int k=0;k<4;k++) weight+=dental[base+k]==LOOSE;
+    if(weight==8 || weight==12) return phase;
+    int pos=path_position(phase)*weight;
+    for(int k=0;k<4;k++) {
+        int segment=dental[base+k]==LOOSE?3:2;
+        if(pos<segment*PASS) {
+            int p=k*1024+pos/(4*segment);
+            return (phase/PASS)*PASS+((phase/PASS)&1?PASS-1-p:p);
+        }
+        pos-=segment*PASS;
+    }
+    return phase;
 }
 // Fixed-point smoothstep. Endpoints are exact, even on the short outer teeth.
 static int ease(int age,int length) {
@@ -334,7 +349,28 @@ static void cord(int x1,int y1,int x2,int y2) {
     int sx=dx*256/n,sy=dy*256/n;
     for(int i=0;i<=n;i++,x+=sx,y+=sy) put(LINK,(x>>8)-1,(y>>8)-1,S8,0);
 }
+// Short, eased strokes centred on the tooth. The root stays anchored as
+// the crown follows the sideways motion of the bristles.
+static int brush_tooth,brush_angle;
+static int soft_stroke(int u) {
+    if(u<224) return -2;
+    if(u<416) return mix(-2,2,ease(u-224,192));
+    if(u<608) return mix(2,-2,ease(u-416,192));
+    if(u<800) return mix(-2,2,ease(u-608,192));
+    return 2;
+}
+static void contact(int state,int area,unsigned phase) {
+    brush_tooth=-1;
+    if(state!=RUN && state!=PAUSE) return;
+    int pos=path_position(phase),i=area*4+pos/1024,u=pos%1024;
+    if(dental[i]!=LOOSE) return;
+    int bend=soft_stroke(u)*(area%3==1?-1:1);
+    int depth=u<512?u:1024-u;
+    brush_tooth=i;
+    brush_angle=mix(0,bend,ease(depth-64,160));
+}
 static int tilt(int i) {
+    if(i==brush_tooth) return brush_angle;
     if(player!=i) return 0;
     int age=playtime;
     if(age<28 || age>=172) return 0;
@@ -524,8 +560,7 @@ static void actor(int i,int state,int selected,unsigned frame,int hits,unsigned 
     put(tile,x-7,y-12+bob,S16,flip);
     if(gear) equipment(gear,i,action.age);
 }
-static void residents(int area,unsigned clean,int state,unsigned frame,unsigned ticks) {
-    unsigned phase=sweep_phase(ticks);
+static void residents(int area,unsigned clean,int state,unsigned frame,unsigned ticks,unsigned phase) {
     for(int i=0;i<24;i++) {
         int x=positions[2*i],y=positions[2*i+1];
         unsigned t=anim_clock+i*37;
@@ -545,7 +580,7 @@ static void residents(int area,unsigned clean,int state,unsigned frame,unsigned 
             if(hits>=resistance[i]){
                 unsigned burst=phase-(resistance[i]*PASS-1-centre);
                 if(burst<960) {
-                    if(state==RUN && sweep_phase(ticks-FRAME)<phase-burst)
+                    if(state==RUN && sweep_phase(area,ticks-FRAME)<phase-burst)
                         blip(1870,0x17,3);
                     int r=burst/32;
                     for(int j=-1;j<=1;j++)
@@ -566,6 +601,20 @@ static void residents(int area,unsigned clean,int state,unsigned frame,unsigned 
         }
     }
 }
+// Lift a little before the gap and settle just past it. With consecutive
+// gaps the head stays raised. At an outer gap it also stays up while turning.
+static int gap_arc(int i,int local) {
+    int prev=i%4>0 && dental[i-1]==GAP;
+    int next=i%4<3 && dental[i+1]==GAP;
+    if(dental[i]==GAP) {
+        if(i%4>0 && !prev && local<512) return ease(224+local,736);
+        if(i%4<3 && !next && local>=512) return ease(1248-local,736);
+        return 256;
+    }
+    if(prev && local<224) return ease(224-local,736);
+    if(next && local>800) return ease(local-800,736);
+    return 0;
+}
 static void scrub(int area,unsigned phase,unsigned frame) {
     int pos=path_position(phase);
     int tooth=pos/1024,local=pos%1024,i=4*area+tooth;
@@ -576,7 +625,12 @@ static void scrub(int area,unsigned phase,unsigned frame) {
     int right_edge=tooth<3?(x+positions[2*i+2])/2:x+side*5;
     int ly=tooth?(y+positions[2*i-1])/2:y;
     int ry=tooth<3?(y+positions[2*i+3])/2:y;
-    if(kind[i] && phase/PASS<resistance[i]) {
+    int soft=dental[i]==LOOSE;
+    if(soft) {
+        if(local<224) x=mix(left,x-side*2,ease(local,224));
+        else if(local>=800) x=mix(x+side*2,right_edge,ease(local-800,224));
+        else x+=side*soft_stroke(local);
+    } else if(kind[i] && phase/PASS<resistance[i]) {
         int xa=x-side*5,xb=x+side*5;
         if(local<128) x=mix(left,xa,local*2);
         else if(local<384) x=mix(xa,xb,ease(local-128,256));
@@ -586,16 +640,18 @@ static void scrub(int area,unsigned phase,unsigned frame) {
     } else x=local<512?mix(left,x,local/2):mix(x,right_edge,(local-512)/2);
     y=local<512?mix(ly,y,local/2):mix(y,ry,(local-512)/2);
     int down=area>=3?-1:1, right=area%3==2?-1:1;
-    y+=tri(frame+4,8)/3-(down>0?4:0);
-    if(dental[i]==GAP) {
-        int lift=local<512?local:1024-local;
-        y+=down*(lift/100);
-    }
-    for(int j=0;j<4 && dental[i]!=GAP;j++){
-        int t=(frame*2+j*15)&63;
+    int arc=gap_arc(i,local);
+    int depth=local<512?local:1024-local;
+    int pressure=soft?ease(depth,224):0;
+    int vibration=tri(frame+4,8)/3;
+    int lift=down>0?19-(y-53)/2:15-(111-y)/2;
+    y+=mix(mix(vibration,down*2,pressure),down*lift,arc)-(down>0?4:0);
+    int bubbles=dental[i]==GAP?0:soft?2:4;
+    for(int j=0;j<bubbles;j++){
+        int t=((soft?frame:frame*2)+j*(soft?31:15))&63;
         int bx=x+((j*7+3)%19)-9+tri(t/2+j,4);
         int by=y+down*(9-t/5);
-        sprite(FOAM+8*((t/16)%3),bx,by);
+        sprite(FOAM+8*(soft?(t/16)%2:(t/16)%3),bx,by);
     }
     int fx=(right<0?FLIPX:0)|(down<0?FLIPY:0);
     int sx=x-(right>0?13:50),sy=y+(down>0?-1:-31);
@@ -743,8 +799,9 @@ static void screens(int state,int area) {
     prev=state;
 }
 static void draw(int state,int area,unsigned clean,unsigned ticks,unsigned frame) {
-    unsigned phase=sweep_phase(ticks);
+    unsigned phase=sweep_phase(area,ticks);
     used=0;
+    contact(state,area,phase);
     update_crowns(state,frame);
     if(state==OPTIONS) settings_digits();
     else if(state==EDIT) editor(frame);
@@ -765,7 +822,7 @@ static void draw(int state,int area,unsigned clean,unsigned ticks,unsigned frame
         if(player>=0) play_loose(player);
         if(action.type) actor(action.src,state,0,frame,0,phase);
         if(state==RUN) scrub(area,phase,frame);
-        residents(area,clean,state,frame,ticks);
+        residents(area,clean,state,frame,ticks,phase);
         if(state!=CHOOSE) {
             for(int a=0;a<6;a++)
                 if((clean&(1u<<a)) && teeth_left(a)) sprite(STAR,23+a*38,149);
@@ -790,6 +847,7 @@ static void reset_game(void) {
     rng=night=snacks=focus=anim_clock=0;
     seconds[0]=25;seconds[1]=2;seconds[2]=5;
     action.type=IDLE;
+    brush_tooth=-1;
     player=previous_player=-1;playtime=0;edit_pos=5;setting=0;
     for(int i=0;i<24;i++) {kind[i]=0;dental[i]=FIRM;painted[i]=0;}
     populate(0);

@@ -216,9 +216,13 @@ rects=[]
 pixels=bytearray()
 for lower,n,side in path:
     left,right,top,bottom=teeth[n]
-    x=left if side else 240-right
+    # The outer molars are 13 pixels wide. Include one background pixel
+    # on the outer side so every pose can be written as aligned halfwords.
+    x=(left if side else 240-right)&~1
+    end=((right if side else 240-left)+1)&~1
     y=164-bottom if lower else top
-    w,h=right-left,bottom-top+1
+    w,h=end-x,bottom-top+1
+    assert not (x%2 or w%2 or len(pixels)%2)
     rects.extend([x,y,w,h,len(pixels)//2])
     for pose in range(7):
         im=bare.copy()

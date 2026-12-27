@@ -53,6 +53,23 @@ static void check_highlight(int active,unsigned clean) {
         assert(gba->busRead16(gba,0x05000000+2*idx)==colors[bank+(idx-1)%6]);
     }
 }
+// Match the actual crown in video memory to a complete tilt pose.
+static int visible_pose(int i) {
+    const unsigned short *rect=patches+5*i;
+    int x0=rect[0],y0=rect[1],w=rect[2],h=rect[3];
+    for(int pose=2;pose<=6;pose++) {
+        const unsigned char *p=crowns+rect[4]*2+pose*w*h;
+        int match=1;
+        for(int y=y0;match && y<y0+h;y++) for(int x=x0;x<x0+w;x++) {
+            int offset=(y/8*30+x/8)*64+(y%8)*8+x%8;
+            if(gba->busRead8(gba,0x06000000+offset)!=*p++) { match=0;break; }
+        }
+        if(match) return pose;
+    }
+    assert(0 && "Invalid tooth patch");
+    return 0;
+}
+static int lifts,on_gap;
 static int check_brush(int area) {
     for(int k=0;k<128;k++) {
         unsigned o=0x07000000+8*k;
@@ -63,6 +80,16 @@ static int check_brush(int area) {
         assert(head>=(area%3==0?81:area%3==1?17:165));
         assert(head<=(area%3==0?158:area%3==1?74:222));
         assert(!!(x&0x2000)==(area>=3));
+        if(missing>=0 && area==missing/4) {
+            int close=abs(head-positions[2*missing])<=2;
+            if(close) {
+                int bristles=(y&255)+(area>=3?28:3);
+                int clearance=(positions[2*missing+1]-bristles)*(area>=3?1:-1);
+                assert(clearance>=9);
+                if(!on_gap) lifts++;
+            }
+            on_gap=close;
+        }
         int mask=0;
         for(int j=0;j<4;j++)
             if(abs(head-positions[8*area+2*j])<=6) mask|=1<<j;
@@ -181,6 +208,7 @@ int main(int argc,char **argv){
         int occupied=!!(count(REACT,CROWN)+count(SWAY,TICKS)+count(GRIP,PROFILE));
         assert(count(STAR,CONFETTI)==1);
         int start=0,done=0,extra=0,coverage=0,passes=0,moods=0;
+        int angles=0;
         for(int f=1;f<=seconds*60+40;f++) {
             run(1,f<=12 || f>=seconds*60-45?1:f==108?32:0);
             if(f%3==0) capture();
@@ -191,6 +219,8 @@ int main(int argc,char **argv){
             }
             if(!start) start=f;
             coverage|=check_brush(area);
+            if(custom && (area==0 || area==3) && f%4==0)
+                angles|=1<<visible_pose(area==0?1:14);
             if(coverage==15) {passes++;coverage=0;}
             assert(header()==area+1);
             if(f%10==0) {
@@ -223,6 +253,10 @@ int main(int argc,char **argv){
         printf("Area %d: %d traversals, %.3f seconds, mood mask %x\n",area,passes,elapsed,moods);
         assert(start>0 && start<5 && elapsed>seconds-0.01 && elapsed<seconds+0.02);
         assert(passes==12); if(occupied && moods) assert((moods&56)==56);
+        if(custom && (area==0 || area==3)) {
+            printf("Rendered crown poses: %x\n",angles);
+            assert(angles==0x7c);
+        }
         clean|=1u<<area;
         show(15,1);
         show(30,0);
@@ -240,6 +274,7 @@ int main(int argc,char **argv){
     run(12,8);
     assert(clock_seconds()==(custom?156:150) && count(BUGS,SHINE)==6);
     if(recording) fclose(recording);
+    if(custom) {printf("Gap lifts: %d\n",lifts);assert(lifts==12);}
     if(custom) {gba->deinit(gba);mLogFilterDeinit(&filter);puts("Passed custom.");return 0;}
     // Check every combination, going back to settings before starting.
     for(int i=0;i<6;i++) {

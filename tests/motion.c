@@ -17,7 +17,7 @@ static void check_brush(int area) {
     int prev=-1;
     for(unsigned ticks=0;ticks<duration;ticks+=FRAME) {
         used=0;
-        scrub(area,sweep_phase(ticks),ticks/FRAME);
+        scrub(area,sweep_phase(area,ticks),ticks/FRAME);
         Object head=find_tile(BRUSH,HANDLE);
         int x=(head.x&511)+(head.x&FLIPX?50:13);
         assert(prev<0 || abs(prev-x)<=2);
@@ -134,7 +134,62 @@ static void check_specials(void) {
     reset_game();
 }
 
+static void check_soft_brushing(void) {
+    reset_game();
+    for(int a=0;a<6;a++) for(int layout=0;layout<80;layout++) {
+        int base=a*4,bits=layout;
+        for(int k=0;k<4;k++,bits/=3) {
+            dental[base+k]=bits%3;
+            kind[base+k]=dental[base+k]==GAP?0:3;
+            resistance[base+k]=12;
+        }
+        // Every combination of four teeth except the all-gap region (skipped).
+        duration=20*SECOND;
+        int visits[4]={0},angles[4]={0};
+        unsigned old=0;
+        for(unsigned t=0;t<duration;t+=FRAME) {
+            unsigned phase=sweep_phase(a,t);
+            assert(phase>=old && phase<12*PASS);
+            old=phase;
+            int pos=path_position(phase),i=base+pos/1024,u=pos%1024;
+            int down=a<3?1:-1;
+            visits[i-base]++;
+            contact(RUN,a,phase);
+            int angle=tilt(i);
+            assert(angle>=-2 && angle<=2);
+            angles[i-base]|=1<<(angle+2);
+            used=0;scrub(a,phase,t/FRAME);
+            Object head=find_tile(BRUSH,HANDLE);
+            int x=(head.x&511)+(head.x&FLIPX?50:13);
+            int y=(head.y&255)+(a>=3?28:3);
+            if(dental[i]==GAP) {
+                assert(used==2 && !angle);
+                if(abs(u-512)<64) assert(down*(y-positions[2*i+1])>=9);
+                if(i%4<3 && dental[i+1]==GAP && u>512) assert(gap_arc(i,u)==256);
+                if(i%4>0 && dental[i-1]==GAP && u<512) assert(gap_arc(i,u)==256);
+            } else if(dental[i]==LOOSE) {
+                assert(used==4);
+                if(u>=224 && u<800) {
+                    assert(abs(x-positions[2*i])<=2);
+                    assert(x-positions[2*i]==angle);
+                }
+            } else assert(!angle && used==6);
+        }
+        assert(sweep_phase(a,duration)==12*PASS);
+        for(int k=0;k<4;k++) if(dental[base+k]==LOOSE) {
+            assert(angles[k]==31);
+            for(int j=0;j<4;j++) if(dental[base+j]!=LOOSE)
+                assert(visits[k]*10>visits[j]*14);
+        }
+        contact(CHOOSE,a,0);
+        assert(brush_tooth==-1);
+    }
+    reset_game();
+    puts("Soft strokes, tilt, arc and timing passed for 480 regional layouts.");
+}
+
 int main(void) {
+    check_soft_brushing();
     check_specials();
     unsigned triggers[]={125,470,840,1210};
     for(int trial=0;trial<1200;trial++) {

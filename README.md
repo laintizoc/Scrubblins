@@ -1,6 +1,6 @@
-# Zahnputzzeit 7
+# Zahnputzzeit 8
 
-Öffne **Zahnputzzeit-7.gba** in einem Game-Boy-Advance-Emulator wie mGBA.
+Öffne **Zahnputzzeit-8.gba** in einem Game-Boy-Advance-Emulator wie mGBA.
 Bei 100 % Geschwindigkeit entspricht die Putzzeit der tatsächlichen Zeit.
 Im Schnellvorlauf läuft auch der Countdown schneller.
 
@@ -75,7 +75,12 @@ die Zahl der vorhandenen Zähne begrenzt.
   Königskrone. Beim Klettern oder Abseilen bleiben die Figuren am Ziel.
   Vor sauberen Bereichen drehen sie sich angewidert um.
 - Die Bürste fährt zwölfmal durch jeden Bereich. Bei besetzten Zähnen
-  schrubbt sie zusätzlich hin und her. Über Lücken hebt sie ab.
+  schrubbt sie zusätzlich hin und her. Vor einer Zahnlücke hebt sie in
+  einem Bogen ab. Auch über mehrere Lücken hinweg bleibt sie angehoben
+  und setzt erst am nächsten Zahn wieder auf.
+- Auf Wackelzähnen macht die Bürste kleinere, sanftere Bewegungen.
+  Der Zahn neigt sich dabei leicht mit den Borsten und richtet sich
+  wieder auf. Die eingestellte Zeit pro Bereich bleibt gleich.
 
 Die Zeit und die Figuren sind Spielregeln. Das Spiel erkennt keine echten
 Putzbewegungen. Längeres Putzen gleicht Naschen nicht aus. Echte Löcher
@@ -101,6 +106,9 @@ externen Grafiken und kein externes BIOS.
 
 `make check-motion` testet die Bewegungslogik, die Zeitberechnung, Lücken,
 die Flucht und beide Wackelzahn-Animationen mit einem lokalen C-Compiler.
+Der Test prüft die Bürste für alle 480 spielbaren Kombinationen aus
+Bereich und Zahnzuständen. Der zusätzliche Emulatortest mit Zahnplan
+prüft die Kippbewegung beider Kiefer und das Abheben über der Lücke.
 Mit den Entwicklungsdateien von libmgba 0.10.5 startet `make check`
 einen vollständigen Durchlauf im Emulator. Für alle sechs Kombinationen
 und einen zusätzlichen Durchlauf mit eigenen Zeiten und Zahnplan nach
