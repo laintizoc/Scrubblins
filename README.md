@@ -1,51 +1,56 @@
-# Zahnputzzeit
+# Zahnputzzeit 5
 
-Öffne **Zahnputzzeit.gba** in einem Game-Boy-Advance-Emulator wie mGBA.
+Öffne **Zahnputzzeit-5.gba** in einem Game-Boy-Advance-Emulator wie mGBA.
 Stelle die Geschwindigkeit auf 100 % und schalte den Schnellvorlauf aus.
-Der Timer folgt der emulierten Zeit.
+Der Timer folgt der emulierten Zeit. Das Spiel legt keine Spielstände an.
 
 ## So spielst du
 
-1. Drücke **START**, um zur Auswahl zu kommen.
-2. Zeige mit dem **Steuerkreuz** auf den Bereich, den du putzen möchtest.
-   Mit hoch und runter wechselst du den Kiefer, mit links und rechts die
-   Zahnreihe. Der gelbe Pfeil und die leuchtenden Zähne zeigen deine Wahl.
-3. Drücke **A**. Jetzt hast du **25 Sekunden** für diesen Bereich.
-   Mit **START** kannst du pausieren und weitermachen.
-4. Nach dem Signal bekommst du einen Stern. Wähle den nächsten Bereich und
-   drücke wieder **A**. Während du auswählst, steht die Uhr.
-5. Mit sechs Sternen hast du es geschafft! Drücke **START** für eine neue Runde.
+1. Drücke **START**. Wähle mit **links oder rechts** morgens oder abends
+   und drücke **A**.
+2. Wie viel hast du heute genascht? Wähle nichts, wenig oder viel.
+   Die Sanduhr zeigt die gesamte Putzzeit. Unten siehst du, wie viele
+   Zahnmännchen mitspielen. Drücke **A**.
+3. Wähle mit dem **Steuerkreuz** deine erste Stelle. Hoch und runter wechseln
+   den Kiefer, links und rechts wechseln zwischen links, vorne und rechts.
+   Der gelbe Pfeil und die leuchtenden Zähne zeigen deine Wahl.
+   Vor dem ersten Putzen kommst du mit **B** zurück zur Startauswahl.
+4. Drücke **A** und putze mit der Bürste auf dem Bildschirm mit.
+   **START** pausiert den Countdown und setzt ihn wieder fort.
+5. Für jeden fertigen Bereich bekommst du einen Stern. Wähle den nächsten
+   Bereich und drücke wieder **A**. Geputzte Bereiche werden übersprungen.
+   Mit sechs Sternen hast du es geschafft! **START** öffnet eine neue Runde.
 
-## Wo möchtest du anfangen?
+## Wie lange dauert eine Runde?
 
-| Links | Vorne | Rechts |
+| Heute genascht | Morgens | Abends |
 | --- | --- | --- |
-| Oben links | Oben vorne | Oben rechts |
-| Unten links | Unten vorne | Unten rechts |
+| Nichts | 6 Zahnmännchen · 2:30 min | 7 Zahnmännchen · 2:36 min |
+| Wenig | 8 Zahnmännchen · 2:42 min | 9 Zahnmännchen · 2:48 min |
+| Viel | 10 Zahnmännchen · 2:54 min | 11 Zahnmännchen · 3:00 min |
 
-Wie im Spiegel ist deine linke Seite auf dem Bildschirm links.
-Vorne sind die vier Schneidezähne. Zu jeder Seite gehören die vier Zähne
-daneben bis ganz nach hinten. Die Auswahl überspringt fertige Bereiche.
+Alle sechs Bereiche bekommen gleich viel Zeit, jeweils 25 bis 30 Sekunden.
+Die Uhr steht beim Auswählen und in den Pausen still.
+
+## Was machen die Zahnmännchen?
+
+Beim Start werden die Plätze neu ausgelost. In jedem Bereich sitzen
+ein oder zwei Zahnmännchen. Beobachte sie schon bei der Bereichswahl!
+Grün zittert, Lila schreckt aus dem Schlaf, Orange lässt den Bohrer fallen,
+Blau hüpft und Rosa wackelt frech mit dem Po. Mit 15 % Wahrscheinlichkeit
+trägt in einer Runde eines der Zahnmännchen die Königskrone.
 
 Die Bürste fährt zwölfmal über alle vier Zähne im gewählten Bereich.
-Auch die freien Zähne bekommen Schaum ab. Aus den kleinen Löchern schauen
-zwei oder drei Zahnmännchen. Bei jedem Durchgang zählt das Spiel mit,
-wie oft die Bürste sie erwischt. Sie verlieren ihr Grinsen, werden wütend
-und schließlich schwindelig. Dann verschwinden sie nacheinander im Schaum.
+Bei besetzten Zähnen schrubbt sie extra hin und her. Die Zahnmännchen
+verlieren ihr Grinsen, werden wütend und verschwinden im Schaum.
 
-Die sechs Abschnitte ergeben zusammen **2 Minuten und 30 Sekunden Putzzeit**.
-Die Zeit zum Auswählen und alle Pausen kommen zusätzlich dazu.
+Anderswo im Mund bohren die Zahnmännchen gelegentlich Löcher oder hüpfen
+zum Nachbarzahn. Manchmal klettern sie eine Leiter hoch oder seilen sich ab.
+Vor einem geputzten Bereich drehen sie sich angewidert um.
 
-Beim Start einer Runde werden die Plätze neu ausgelost. In jedem Bereich
-ändert sich mindestens ein Platz gegenüber der vorherigen Runde. Wenn ein
-Zahn wieder besetzt ist, zieht dort ein anderes Zahnmännchen ein.
-Eine Pause behält die Verteilung bei. Das Spiel speichert keine Daten.
-Nach einem Neustart des Emulators fließt der Zeitpunkt des Tastendrucks
-in die Auslosung ein.
-
-Das Spiel läuft zeitgesteuert und erkennt keine Putzbewegungen.
-Die Löcher verschwinden im Spiel mit den Zahnmännchen. Echte Löcher im
-Zahn lassen sich nicht wegputzen und gehören in die Zahnarztpraxis.
+Die Zeit und die Anzahl der Figuren sind Spielregeln. Das Spiel erkennt
+keine echten Putzbewegungen. Längeres Putzen gleicht Naschen nicht aus.
+Echte Löcher lassen sich nicht wegputzen und gehören in die Zahnarztpraxis.
 
 ## Selbst bauen
 
@@ -57,16 +62,24 @@ python3 -m pip install ziglang==0.13.0 Pillow
 make ZIG="python3 -m ziglang"
 ```
 
-Die Datei `game.c` steuert die Animation, den Timer und die kurzen Pieptöne.
-Die Konstante `AREA` legt die Dauer pro Bereich fest. `art.py` zeichnet die
-Grafiken und erzeugt die Paletten, Hintergrundkacheln und Sprites.
-`startup.s`, `gba.ld` und `header.py` bilden den Startcode, das Speicherlayout
-und den ROM-Header. Der Build braucht keine Grafikdateien und kein externes BIOS.
+Der Build erzeugt `Zahnputzzeit.gba`. Die Datei `game.c` steuert Animation,
+Timer und Pieptöne. Die Funktion `bonus()` liefert die zusätzliche Anzahl
+an Figuren und Sekunden pro Bereich. `art.py` zeichnet die Grafiken und
+erzeugt Paletten, Hintergrundkacheln und Sprites. `startup.s`, `gba.ld`
+und `header.py` bilden den Startcode, das Speicherlayout und den ROM-Header.
+Der Build braucht keine Grafikdateien und kein externes BIOS.
 
 ## Emulatortest
 
 Mit einem C-Compiler und den Entwicklungsdateien von libmgba 0.10.5
 startet `make check` einen vollständigen Durchlauf ohne grafische Oberfläche.
-Der Test wählt die sechs Bereiche in einer eigenen Reihenfolge und prüft
-Markierung, Countdown, Pausen, gehaltene Tasten, zwölf vollständige
-Bürstenbewegungen, Gesichtsausdrücke, Löcher, Sterne und neue Runden.
+Der Test prüft unter anderem die sechs Kombinationen im Menü, Bereichswahl,
+Countdown, Pausen, zwölf vollständige Bürstenbewegungen, Gesichtsausdrücke,
+Sterne und den Neustart. Für volle Runden mit allen Einstellungen nach
+`make check` unter Linux ausführen
+
+```sh
+for i in 0 1 2 3 4 5; do
+    build/check Zahnputzzeit.gba /dev/null "$i" || exit 1
+done
+```

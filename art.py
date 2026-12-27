@@ -410,6 +410,7 @@ for x in [3,10]:
     box(x-1,9,x+2,10,'ff91a0',1)
 line([(5,10),(7,12),(9,12),(11,10)],navy)
 save('SMILE')
+buttons=bytearray()
 for title in ['START','WEITER','NOCH MAL']:
     canvas(128,32)
     w=width(title)+29
@@ -421,8 +422,11 @@ for title in ['START','WEITER','NOCH MAL']:
     poly([(x+9,9),(x+9,20),(x+17,15),(x+17,14)],navy)
     label(x+22,8,title,navy,b=1)
     whole=im
-    im=whole.crop((0,0,64,32));save('BUTTON' if title=='START' else None)
-    im=whole.crop((64,0,128,32));save()
+    buttons.extend(tiles(whole.crop((0,0,64,32))))
+    buttons.extend(tiles(whole.crop((64,0,128,32))))
+array('buttons',buttons)
+print(f'#define BUTTON {len(sprites)//32}',file=out)
+sprites.extend(buttons[:4096])
 canvas(16,16)
 poly([(7,0),(10,5),(15,6),(12,10),(12,15),(7,13),(2,15),(3,10),(0,6),(5,5)],ink)
 poly([(7,2),(9,6),(13,7),(10,10),(11,13),(7,11),(4,13),(5,10),(2,7),(6,6)],sun)
@@ -438,6 +442,181 @@ poly([(7,2),(13,8),(10,8),(10,13),(5,13),(5,8),(2,8)],'ef832a')
 poly([(7,2),(12,7),(9,7),(9,12),(6,12),(6,7),(3,7)],sun)
 line([(5,6),(7,4),(9,6)],white)
 save('POINTER')
+# Special poses follow the same colour order as the residents.
+for k,(shadow,mid,hi) in enumerate(hues):
+    for step in (0,1):
+        canvas(16,16)
+        if k==4:
+            # The pink trickster turns around and wiggles its rump.
+            for x in (4,10):
+                oval(x-2,1,x+2,5,ink)
+                oval(x-1,2,x+1,4,mid)
+            box(2,3,13,12,ink,4)
+            box(3,4,12,10,mid,3)
+            box(4,4,8,5,hi,1)
+            for x in (3,10):box(x,12,x+2,15,ink,1)
+            for x in (1,7):
+                x+=step
+                oval(x,7,x+7,14,ink)
+                oval(x+1,8,x+6,13,'ed559b')
+                box(x+2,9,x+4,10,hi,1)
+        else:
+            y=step*2 if k==3 else 0
+            box(1,y+2,14,13,ink,5)
+            box(2,y+3,13,12,shadow,4)
+            box(2,y+3,13,11,mid,4)
+            box(4,y+3,8,y+3,hi)
+            for x in (2,11):box(x,12,x+2,14,ink,1)
+            if k==1:
+                box(4,4,11,10,white,3)
+                box(6+step,4,8+step,9,ink)
+                p(7+step,5,white)
+                box(7,11,8,12,ink)
+            else:
+                for x in (3,9):
+                    box(x,y+4,x+3,y+8,white,1)
+                    box(x+step+1,y+5,x+step+1,y+7,ink)
+                if k==3: line([(4,4+y),(7,5+y),(11,4+y)],ink)
+                else: box(6,9,9,11,ink,1)
+            if k==0:
+                line([(3,3),(1,1),(2,0)],ink)
+                oval(11,step,15,step+5,ink)
+                oval(12,1+step,14,4+step,'39cdfb')
+            if k==2:
+                box(2,0,13,4,ink,2)
+                box(3,1,12,3,sun,1)
+                box(1,3,14,4,'ff9c24')
+        save('REACT' if k==step==0 else None)
+canvas(16,16)
+poly([(1,4),(5,7),(8,1),(11,7),(15,4),(13,13),(3,13)],ink)
+poly([(2,6),(5,9),(8,3),(11,9),(14,6),(12,12),(4,12)],sun)
+box(4,11,12,12,'ff952f')
+box(7,8,9,10,'ff346e',1)
+p(8,8,white)
+save('CROWN')
+canvas(16,16)
+box(2,1,13,4,ink,1)
+box(5,2,10,9,ink,1)
+box(6,3,9,8,sun)
+line([(6,5),(9,4)],ink)
+line([(6,8),(9,7)],ink)
+box(7,9,8,14,'54628b')
+line([(7,9),(7,12)],white)
+save('DRILL')
+canvas(8,8)
+for x in [0,6]:box(x,0,x+1,7,'e48242')
+box(1,2,6,3,'ffdc8c')
+save('LADDER')
+canvas(8,8)
+box(3,0,5,7,'aa5b31')
+for y in [0,4]:line([(3,y+2),(5,y)],'ffde90',2)
+save('ROPE')
+for title in ['Z','!']:
+    canvas(8,8)
+    label(1,1,title,ink,1,1)
+    label(1,0,title,white if title=='Z' else sun,1)
+    save('SLEEP' if title=='Z' else 'ALERT')
+canvas(16,16)
+box(1,3,14,13,ink,5)
+box(2,4,13,12,'91d658',4)
+for x in (3,9):
+    line([(x,5),(x+2,6),(x,7)],ink)
+line([(5,10),(7,9),(10,10)],ink)
+box(7,11,10,14,'f95a81',1)
+save('YUCK')
+# The two option rows fit in separate, independently replaceable tile strips.
+font['?']='0e110102040004'
+def caption(cx,y,txt,c):
+    x=cx-(len(txt)*9-2)//2
+    for a in txt:
+        for j,v in enumerate(bytes.fromhex(font[a])):
+            for i in range(5):
+                if v&(16>>i):
+                    box(x+i*8//5,y+j*10//7,x+(i+1)*8//5-1,y+(j+1)*10//7-1,c)
+        x+=9
+def stripe(h):
+    canvas(240,h)
+    box(0,0,239,h-1,'283563')
+    for x in range(-h,240,20):
+        poly([(x,h),(x+8,h),(x+h+8,0),(x+h,0)],'303f72')
+def card(x,y,w,h,chosen,focus):
+    box(x,y+2,x+w,y+h+2,'101941',6)
+    box(x,y,x+w,y+h,sun if chosen and focus else aqua if chosen else '6075a2',6)
+    box(x+2,y+2,x+w-2,y+h-2,'fff099' if chosen and focus else 'b2ffff' if chosen else navy,4)
+    if chosen:
+        box(x+6,y+1,x+w-6,y+1,white)
+    return navy if chosen else white
+def sweet(x,y,c):
+    for sign in (-1,1):
+        poly([(x+3*sign,y),(x+10*sign,y-4),(x+10*sign,y+4)],ink)
+        poly([(x+3*sign,y),(x+9*sign,y-2),(x+9*sign,y+2)],c)
+    oval(x-6,y-6,x+6,y+6,ink)
+    oval(x-5,y-5,x+5,y+5,c)
+    line([(x-4,y),(x,y-4)],white,2)
+    line([(x,y+4),(x+4,y)],white)
+days=[]
+for focus in (0,1):
+    for night in (0,1):
+        stripe(40)
+        for k,title in enumerate(('MORGENS','ABENDS')):
+            x=8+115*k
+            c=card(x,5,108,30,k==night,focus)
+            caption(x+67,15,title,c)
+            cx=x+17
+            if k:
+                oval(cx-10,10,cx+10,30,ink)
+                oval(cx-9,11,cx+8,29,sun)
+                oval(cx-3,10,cx+10,24,ink)
+                glint(cx+5,16,3,white)
+            else:
+                for dx,dy in [(0,1),(1,0),(1,1),(1,-1)]:
+                    a=8 if dx*dy else 11
+                    line([(cx-dx*a,20-dy*a),(cx+dx*a,20+dy*a)],'ff922d',2)
+                oval(cx-8,12,cx+8,28,ink)
+                oval(cx-7,13,cx+7,27,sun)
+                for ex in (-3,3):box(cx+ex,18,cx+ex+1,20,ink)
+                line([(cx-2,22),(cx,24),(cx+2,22)],ink)
+        days.extend(tiles(im))
+array('day_options',days)
+sweets=[]
+for focus in (0,1):
+    for level in range(3):
+        stripe(56)
+        caption(120,2,'HEUTE GENASCHT?',white)
+        for k,title in enumerate(('NICHTS','WENIG','VIEL')):
+            x=8+76*k
+            c=card(x,15,71,37,k==level,focus)
+            cx=x+36
+            caption(cx,39,title,c)
+            if k==0:
+                sweet(cx,27,'8b9fc2')
+                line([(cx-8,35),(cx+8,19)],'f34865',3)
+            if k==1:sweet(cx,27,'ff5b83')
+            if k==2:
+                for i,color in enumerate(('a580ff','ff5b83','45dbbb')):
+                    sweet(cx+18*(i-1),26 if i==1 else 29,color)
+        sweets.extend(tiles(im))
+array('snack_options',sweets)
+stripe(24)
+array('parade',tiles(im))
+help_rows=[]
+for txt in ('WEITER','LOS!'):
+    canvas(240,16)
+    box(0,0,239,15,navy)
+    box(19,1,24,13,white,1)
+    box(15,5,28,9,white,1)
+    box(20,6,23,9,sea)
+    legend(34,'WÄHLEN')
+    oval(134,0,148,14,sun)
+    label(139,3,'A',navy,1)
+    legend(154,txt)
+    help_rows.extend(tiles(im))
+array('setup_help',help_rows)
+
+# Twilight palette for the sky, independent of the enamel and the characters.
+twilight={'54e5e9':'56458c','60e9ec':'655599','96f9ff':'9a9ee6','48d9ec':'8274ca',
+          '62eaf1':'9587de','21b5d5':'392e75'}
+array('evening',[rgb(twilight.get(c,c)) for c in pal],2)
 assert len(pal)<=256 and len(sprites)<=32768
 array('sprites',sprites)
 array('palette',[rgb(c) for c in pal],2)

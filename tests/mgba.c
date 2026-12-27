@@ -69,52 +69,26 @@ static int check_brush(int area) {
     assert(0 && "Missing brush");
     return 0;
 }
-static int poses[24];
-// Read the actual character and hole sprites from GBA object memory.
-static int layout(int *out) {
-    int total=0,holes[24]={0};
-    memset(out,0,sizeof(int)*24);
-    for(int i=0;i<128;i++){
-        unsigned o=0x07000000+8*i;
+// Verify actual screen occupancy including reaction and movement sprites.
+static int resident_count(int clean,int active,int *moods) {
+    int total=0;
+    for(int k=0;k<128;k++) {
+        unsigned o=0x07000000+8*k;
         int y=gba->busRead16(gba,o);
         if(y&0x200) continue;
         int t=gba->busRead16(gba,o+4)&1023;
-        if(t<HOLE || t>=SHINE) continue;
+        if(!((t>=BUGS && t<SHINE) || (t>=REACT && t<CROWN) || t==YUCK)) continue;
+        total++;
         int x=(gba->busRead16(gba,o+2)&511)+7;
-        y=(y&255)+(t<BUGS?4:12);
-        int j=0;
-        while(j<24 && (abs(x-positions[2*j])>2 || abs(y-positions[2*j+1])>1)) j++;
-        assert(j<24);
-        if(t<BUGS) holes[j]++;
-        else {
-            assert(!out[j]);
-            out[j]=1+(t-BUGS)/48;
-            poses[j]=((t-BUGS)/8)%6;
-            total++;
+        y=(y&255)+12;
+        for(int i=0;i<24;i++) {
+            if(abs(x-positions[i*2])>4 || abs(y-positions[i*2+1])>4) continue;
+            assert(!(clean&(1<<(i/4))));
+            if(i/4==active && t>=BUGS && t<SHINE && moods)
+                *moods |= 1<<(((t-BUGS)/8)%6);
         }
     }
-    for(int j=0;j<24;j++) assert(holes[j]==(out[j]!=0));
     return total;
-}
-static void check_round(int *out,const int *prev) {
-    int total=layout(out);
-    assert(total>=12 && total<=18);
-    printf("%d residents: ",total);
-    for(int a=0;a<24;a+=4) {
-        int changes=0,occupied=0;
-        for(int j=a;j<a+4;j++) {
-            printf("%d",out[j]);
-            if(out[j]) occupied++;
-            if(prev) {
-                if(out[j]) assert(out[j]!=prev[j]);
-                if((out[j]==0)!=(prev[j]==0)) changes++;
-            }
-        }
-        printf(" ");
-        assert(occupied==2 || occupied==3);
-        if(prev) assert(changes>0);
-    }
-    printf("\n");
 }
 static int tile(int i) {
     return gba->busRead16(gba,0x07000004+8*i)&1023;
@@ -128,11 +102,11 @@ static void show(int frames,int keys) {
         if(f%3==2) capture();
     }
 }
-static void menu(int zone,unsigned clean) {
+static void menu(int zone,unsigned clean,int duration) {
     assert(header()==zone+1);
     check_highlight(zone,clean);
     assert(count(POINTER,POINTER+8)==1 && !count(BRUSH,HANDLE));
-    assert(clock_seconds()==25);
+    assert(clock_seconds()==duration);
 }
 int main(int argc,char **argv){
     assert(argc>=2);
@@ -153,31 +127,33 @@ int main(int argc,char **argv){
         recording=fopen(argv[2],"wb");
         assert(recording);
     }
+    int level=argc>3?atoi(argv[3]):5;
+    int seconds=25+level;
     run(60,0);
-    show(60,0);
-    int ready[24],first[24],next[24],current[24];
-    assert(header()==0 && clock_seconds()==150);
-    check_round(ready,NULL);
+    show(45,0);
+    assert(header()==0 && clock_seconds()==150 && count(HOLE,BUGS)==0);
     show(6,8);show(36,0);
-    menu(0,0);
-    check_round(first,ready);
-    // Pick a non-default route, starting at upper left, then lower right.
+    assert(clock_seconds()==150 && count(BUGS,SHINE)==6);
+    if(level&1) {show(6,16);show(30,0);}
+    show(6,1);show(18,0);
+    for(int i=0;i<level/2;i++) {show(6,16);show(30,0);}
+    assert(clock_seconds()==seconds*6 && count(BUGS,SHINE)==6+level);
+    show(6,1);show(36,0);
+    menu(0,0,seconds);
+    assert(resident_count(0,-1,NULL)==6+level && count(HOLE,BUGS)==0);
     const int route[]={1,5,2,4,3,0}, keys[]={32,128,16,32,128,0};
     unsigned clean=0;
+    int drills=0,climbs=0,ropes=0,refusals=0,holes=0;
     for(int z=0;z<6;z++) {
         int area=route[z];
         if(keys[z]) show(6,keys[z]);
         show(54,0);
-        menu(area,clean);
-        layout(current);
-        for(int j=0;j<24;j++)
-            assert(current[j]==((clean&(1u<<(j/4)))?0:first[j]));
+        menu(area,clean,seconds);
+        assert(count(REACT,CROWN)>0);
         assert(count(STAR,CONFETTI)==1);
-        printf("Recording zone %d\n",area);
-        int start=0,done=0,extra=0,coverage=0,passes=0,mood[4]={0};
-        for(int f=1;f<=1510;f++) {
-            // Held A and direction presses while brushing must not skip zones.
-            run(1,f<=12 || f>=1450?1:f==108?32:0);
+        int start=0,done=0,extra=0,coverage=0,passes=0,moods=0;
+        for(int f=1;f<=1820;f++) {
+            run(1,f<=12 || f>=seconds*60-45?1:f==108?32:0);
             if(f%3==0) capture();
             if(count(BRUSH,HANDLE)==0) {
                 if(!start) continue;
@@ -189,17 +165,12 @@ int main(int argc,char **argv){
             if(coverage==15) {passes++;coverage=0;}
             assert(header()==area+1);
             if(f%10==0) {
-                layout(current);
-                for(int j=0;j<24;j++){
-                    if(j/4!=area){
-                        assert(current[j]==((clean&(1u<<(j/4)))?0:first[j]));
-                        if(current[j]) assert(poses[j]<3);
-                    } else if(current[j]) {
-                        int level=poses[j]<3?0:poses[j]-2;
-                        assert(level>=mood[j%4]);
-                        mood[j%4]=level;
-                    }
-                }
+                resident_count(clean,area,&moods);
+                climbs+=!!count(LADDER,ROPE);
+                ropes+=!!count(ROPE,SLEEP);
+                drills+=!!count(DRILL,LADDER);
+                refusals+=!!count(YUCK,YUCK+8);
+                holes+=!!count(HOLE,BUGS);
             }
             if(f==500 && !z) {
                 for(int n=0;n<8;n++) {
@@ -217,35 +188,43 @@ int main(int argc,char **argv){
                 }
                 assert(clock_seconds()==remain && header()==area+1);
             }
-            if(f==880) assert(clock_seconds()==11);
+            if(f==880) assert(clock_seconds()==seconds-14);
         }
         double elapsed=(done-start+extra)*280896.0/16777216;
-        printf("Area %d: %d full traversals, %.3f seconds\n",area,passes,elapsed);
-        assert(start>0 && start<5 && elapsed>24.99 && elapsed<25.02);
-        assert(passes==12);
-        for(int i=0;i<4;i++) if(first[4*area+i]) assert(mood[i]==3);
+        printf("Area %d: %d traversals, %.3f seconds, mood mask %x\n",area,passes,elapsed,moods);
+        assert(start>0 && start<5 && elapsed>seconds-0.01 && elapsed<seconds+0.02);
+        assert(passes==12 && (moods&56)==56);
         clean|=1u<<area;
         show(15,1);
         show(30,0);
         if(z<5) {
-            assert(count(POINTER,POINTER+8)==1 && clock_seconds()==25);
+            assert(count(POINTER,POINTER+8)==1 && clock_seconds()==seconds);
             assert(!(clean&(1u<<(header()-1))));
+            assert(resident_count(clean,-1,NULL)>=5-z);
         }
     }
-    assert(header()==8 && count(STAR,CONFETTI)==6 && !layout(current));
+    printf("Drill %d, holes %d, ladders %d, ropes %d, refusals %d\n",drills,holes,climbs,ropes,refusals);
+    assert(header()==8 && count(STAR,CONFETTI)==6 && !resident_count(63,-1,NULL));
     check_highlight(-1,63);
     assert(clock_seconds()==0);
     show(45,0);
     run(12,8);
-    menu(0,0);
-    check_round(next,first);
+    assert(clock_seconds()==150 && count(BUGS,SHINE)==6);
     if(recording) fclose(recording);
-    gba->reset(gba);
-    run(83,0);
-    run(6,8);
-    menu(0,0);
-    check_round(next,NULL);
-    assert(memcmp(next,first,sizeof(first))!=0);
+    // Check every combination, going back to settings before starting.
+    for(int i=0;i<6;i++) {
+        run(3,0);
+        if(i) {
+            run(4,64);run(4,0);run(4,16);run(4,0);
+            run(4,128);run(4,0);
+            if(!(i&1)){run(4,16);run(4,0);}
+        }
+        assert(clock_seconds()==(25+i)*6 && count(BUGS,SHINE)==6+i);
+        run(5,8); run(5,0);
+        menu(0,0,25+i);
+        assert(resident_count(0,-1,NULL)==6+i && !count(HOLE,BUGS));
+        run(4,2);
+    }
     gba->deinit(gba);
     mLogFilterDeinit(&filter);
     puts("Passed.");
