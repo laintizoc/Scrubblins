@@ -23,7 +23,7 @@ static unsigned pick(unsigned limit) {
     return rng % limit;
 }
 static void populate(unsigned wait_frames) {
-    // At least one resident per side and one unoccupied tooth per group.
+    // Keep one or more residents in each half of a group and leave a tooth free.
     static const unsigned char layouts[]={5,6,9,10,7,11,13,14};
     rng ^= wait_frames * 0x9e3779b9u;
     if(!rng) rng=0x75b176d1u;
@@ -128,7 +128,7 @@ static void residents(int index,int state,unsigned frame,unsigned sub) {
             if(sub>TOOTH-2*SECOND) pose=2;
             if(sub>TOOTH-SECOND) wiggle=tri(frame,2);
         }
-        int small=(i%12)>=8;
+        int small=small_hole[i];
         int flip=i%2?FLIPX:0;
         int bob=tri(t>>1,8)/5;
         put(BUGS+8*(3*(kind[i]-1)+pose),x-7+wiggle,y-12+bob,S16,flip);
@@ -139,8 +139,9 @@ static void scrub(int i,unsigned sub,unsigned frame) {
     int x=positions[2*i],y=positions[2*i+1];
     int down=i>=12? -1:1;
     int right=x<120?1:-1;
-    // Travel to the next tooth during the first half second.
-    if(i>0 && sub<SECOND/2) {
+    // Glide within a group. At a change of side, start directly on the
+    // newly highlighted teeth so the brush never sweeps across other zones.
+    if(i%4!=0 && sub<SECOND/2) {
         int f=(sub>>10);
         x+=((positions[2*i-2]-x)*(128-f))>>7;
         y+=((positions[2*i-1]-y)*(128-f))>>7;

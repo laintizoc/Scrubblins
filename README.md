@@ -18,14 +18,16 @@ bekommst du einen Stern und der nächste Bereich leuchtet auf.
 | Restzeit am Anfang | Bereich |
 | --- | --- |
 | 2:30 | Oben vorne |
-| 2:05 | Oben Mitte |
-| 1:40 | Oben hinten |
+| 2:05 | Oben links |
+| 1:40 | Oben rechts |
 | 1:15 | Unten vorne |
-| 0:50 | Unten Mitte |
-| 0:25 | Unten hinten |
+| 0:50 | Unten links |
+| 0:25 | Unten rechts |
 
-Vorne sind die vier mittleren Zähne. In der Mitte kommen links und rechts
-je zwei Zähne daneben dran. Hinten folgen die vier äußeren Backenzähne.
+Vorne sind die vier Schneidezähne. Dann putzt du die vier Zähne links
+und danach die vier Zähne rechts, jeweils von vorne nach hinten.
+Wie im Spiegel ist deine linke Seite auf dem Bildschirm links.
+Die Bürste zeigt dir zuerst die drei Bereiche oben und danach die drei unten.
 Nach zweieinhalb Minuten gibt es Konfetti und zwei lächelnde Schneidezähne.
 
 Beim Start einer Runde werden die Plätze neu ausgelost. In jedem Bereich
@@ -60,5 +62,5 @@ und den ROM-Header. Der Build braucht keine Grafikdateien und kein externes BIOS
 Mit einem C-Compiler und den Entwicklungsdateien von libmgba 0.10.5
 startet `make check` einen vollständigen Durchlauf ohne grafische Oberfläche.
 Der Test prüft START, gehaltene und andere Tasten, Pause, Fortsetzen,
-die sechs Abschnitte, die Verteilung der Figuren und Löcher, die Sterne
+die Putzreihenfolge und Markierung der sechs Bereiche, die Verteilung der Figuren und Löcher, die Sterne
 sowie neue Runden und einen Neustart des Emulators.

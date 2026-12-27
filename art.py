@@ -127,9 +127,18 @@ def mouth():
 # Inner edge, outer edge, gum line and biting edge of each half-row.
 teeth=[(120,142,40,67),(142,162,41,66),(162,180,44,67),
        (180,196,48,69),(196,210,53,71),(210,223,59,75)]
+# One shared path for the highlight, residents, and brush. Screen left is
+# the child's left, like a mirror. Both side groups run from front to back.
+zones = (
+    [(1,0), (0,0), (0,1), (1,1)],
+    [(n,0) for n in range(2,6)],
+    [(n,1) for n in range(2,6)],
+)
+zone_of = {key:z for z,group in enumerate(zones) for key in group}
+assert len(zone_of)==12
 def tooth(n,side,lower):
     left,right,top,bottom=teeth[n]
-    c=1+(lower*3+n//2)*6
+    c=1+(lower*3+zone_of[n,side])*6
     w=right-left
     h=bottom-top
     def shape(offset,points):
@@ -172,18 +181,14 @@ for i in range(6):
         trim=1 if k in (0,31) else 0
         box(x+k+1,147+trim,x+k+1,153-trim,37+i*16+k//2)
 bg=im.copy()
-rows=[]
-for part in range(6):
-    n=(part%3)*2
-    for side in range(2):
-        for j in ([1,0] if not side else [0,1]):
-            rows.extend(coords[part//3,n+j,side])
-array('positions',rows)
+path=[(lower,n,side) for lower in range(2) for group in zones for n,side in group]
+array('positions',[v for key in path for v in coords[key]])
+array('small_hole',[int(n>=4) for lower,n,side in path])
 array('background',tiles(bg))
 
 headers=[]
-for title in ['ZAHNPUTZZEIT','OBEN VORNE','OBEN MITTE','OBEN HINTEN',
-              'UNTEN VORNE','UNTEN MITTE','UNTEN HINTEN','PAUSE','GESCHAFFT!']:
+for title in ['ZAHNPUTZZEIT','OBEN VORNE','OBEN LINKS','OBEN RECHTS',
+              'UNTEN VORNE','UNTEN LINKS','UNTEN RECHTS','PAUSE','GESCHAFFT!']:
     canvas(240,24)
     box(0,0,239,23,navy)
     box(0,23,239,23,sea)

@@ -38,6 +38,32 @@ static int count(int first,int end) {
     }
     return result;
 }
+// Verify actual BG tiles and palette on each tooth, independent of the path.
+static void check_highlight(int active) {
+    for(int j=0;j<24;j++) {
+        int x=positions[2*j], y=positions[2*j+1];
+        int zone=(y<80?0:3)+(x<78?1:x>161?2:0);
+        assert(zone==j/4);
+        int pixel=(y/8*30+x/8)*64+(y%8)*8+x%8;
+        int idx=gba->busRead8(gba,0x06000000+pixel);
+        assert(idx>=1 && (idx-1)/6==zone);
+        int bank=zone<active?12:zone==active?6:0;
+        assert(gba->busRead16(gba,0x05000000+2*idx)==colors[bank+(idx-1)%6]);
+    }
+}
+static void check_brush(int j) {
+    for(int k=0;k<128;k++) {
+        unsigned o=0x07000000+8*k;
+        int y=gba->busRead16(gba,o);
+        if((y&0x200) || (gba->busRead16(gba,o+4)&1023)!=BRUSH) continue;
+        int x=gba->busRead16(gba,o+2);
+        int head=(x&511)+((x&0x1000)?50:13);
+        assert(abs(head-positions[2*j])<=6);
+        assert(abs((y&255)+(j<12?1:31)-positions[2*j+1])<=2);
+        return;
+    }
+    assert(0 && "Missing brush");
+}
 // Read the actual character and hole sprites from GBA object memory.
 static int layout(int *out) {
     int total=0,holes[24]={0};
@@ -107,7 +133,7 @@ int main(int argc,char **argv){
     int ready[24],first[24],next[24],current[24];
     assert(header()==0);
     check_round(ready,NULL);
-    int last=0,start=0,done=0;
+    int last=0,start=0,done=0,checked=0;
     for(int f=1;f<=9100;f++) {
         run(1,f<=24?8:0);
         if(f%3==0) capture();
@@ -130,6 +156,10 @@ int main(int argc,char **argv){
         if(f%30==0) layout(current);
         // Compare the elapsed frames between the first label and each change.
         int h=header();
+        if(checked<24 && f==185+checked*373) {
+            assert(h==1+checked/4);
+            check_brush(checked++);
+        }
         if(h!=last) {
             if(!last) start=f;
             printf("Frame %d, header %d\n",f,h);
@@ -137,6 +167,7 @@ int main(int argc,char **argv){
             int groups=h==8?6:h-1;
             double seconds=(f-start)*280896.0/16777216;
             assert(seconds>=groups*25-0.04 && seconds<=groups*25+0.04);
+            check_highlight(groups);
             assert(count(STAR,CONFETTI)==groups);
             if(!groups) check_round(first,ready);
             layout(current);
@@ -146,7 +177,7 @@ int main(int argc,char **argv){
             last=h;
         }
     }
-    assert(done>start && start<5);
+    assert(done>start && start<5 && checked==24);
     run(12,8);
     assert(header()==1);
     check_round(next,first);
