@@ -1,6 +1,6 @@
-# Zahnputzzeit 5
+# Zahnputzzeit 6
 
-Öffne **Zahnputzzeit-5.gba** in einem Game-Boy-Advance-Emulator wie mGBA.
+Öffne **Zahnputzzeit-6.gba** in einem Game-Boy-Advance-Emulator wie mGBA.
 Stelle die Geschwindigkeit auf 100 % und schalte den Schnellvorlauf aus.
 Der Timer folgt der emulierten Zeit. Das Spiel legt keine Spielstände an.
 
@@ -46,7 +46,16 @@ verlieren ihr Grinsen, werden wütend und verschwinden im Schaum.
 
 Anderswo im Mund bohren die Zahnmännchen gelegentlich Löcher oder hüpfen
 zum Nachbarzahn. Manchmal klettern sie eine Leiter hoch oder seilen sich ab.
-Vor einem geputzten Bereich drehen sie sich angewidert um.
+Ein Wechsel in einen anderen Bereich ist nur möglich, wenn dort ein freier
+Zahn wartet und im bisherigen Bereich noch ein Zahnmännchen bleibt.
+Bei sechs Figuren sind daher nur Sprünge innerhalb eines Bereichs möglich.
+Nach dem Klettern oder Abseilen bleibt die Figur auf dem neuen Zahn,
+während sich Leiter oder Seil einziehen.
+
+Schon geputzte Bereiche bleiben sauber. Beim Versuch, dorthin zu wechseln,
+schaut das Zahnmännchen erst hin, zuckt zurück, streckt die Zunge heraus
+und dreht sich weg. Die Sprechblase „BÄH!“ ist rund zwei Sekunden sichtbar.
+Rosa dreht sich bei der Auswahl seitlich, wackelt mit dem Po und zwinkert.
 
 Die Zeit und die Anzahl der Figuren sind Spielregeln. Das Spiel erkennt
 keine echten Putzbewegungen. Längeres Putzen gleicht Naschen nicht aus.
@@ -83,3 +92,13 @@ for i in 0 1 2 3 4 5; do
     build/check Zahnputzzeit.gba /dev/null "$i" || exit 1
 done
 ```
+
+
+## Bewegungstest
+
+Mit `make check-motion` simuliert ein lokaler C-Test 1.200 Runden mit
+wechselnder Reihenfolge. Er prüft unter anderem die Bewegungsrichtung
+am Seil und auf der Leiter, die Landeposition, freie Ziele, den Schutz
+geputzter Zähne und die Dauer der Ekelreaktion. Der Test prüft auch
+die Bewegung der Bürste zwischen den Zähnen. Dafür genügt ein C-Compiler
+zusätzlich zu Python und Pillow.

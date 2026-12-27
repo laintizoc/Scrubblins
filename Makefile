@@ -23,3 +23,8 @@ check: $(ROM)
 clean:
 	rm -rf build $(ROM)
 .PHONY: clean check
+
+check-motion: build/art.h
+	$(CC) -O2 -Wall -Wno-pointer-to-int-cast -Wno-int-to-pointer-cast tests/motion.c -o build/motion
+	build/motion
+.PHONY: check-motion

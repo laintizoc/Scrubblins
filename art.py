@@ -233,7 +233,9 @@ for title in ['ZAHNPUTZZEIT','OBEN VORNE','OBEN LINKS','OBEN RECHTS',
 array('headers',headers)
 array('colors',[rgb(c) for c in enamel+lit+clean+['39426a','43ecce',sun]],2)
 sprites=bytearray()
+sprite_offsets={}
 def save(name=None):
+    if name: sprite_offsets[name]=len(sprites)
     if name: print(f'#define {name} {len(sprites)//32}',file=out)
     sprites.extend(tiles(im))
 
@@ -442,24 +444,102 @@ poly([(7,2),(13,8),(10,8),(10,13),(5,13),(5,8),(2,8)],'ef832a')
 poly([(7,2),(12,7),(9,7),(9,12),(6,12),(6,7),(3,7)],sun)
 line([(5,6),(7,4),(9,6)],white)
 save('POINTER')
+# Rosa turns in profile, looks back, then shifts her weight between her feet.
+# One continuous silhouette. Keep the ears, face and planted feet visible.
+def rosa(step):
+    body=[
+    [
+    '    ###  ###',
+    '   #hhh##hph#',
+    '   #hpmmppmp#',
+    '   ##phhhppm#',
+    '  #pppppppppm#',
+    ' #pw##pppppppm#',
+    ' #pw##pppppppm#',
+    ' #ppppppppppmm#',
+    '  #p##pppppmm#',
+    '  #rrpp##ppmm#',
+    '  ##mp#hp#pmm#',
+    '    #mm##mmm#',
+    '    ##mmmmm##',
+    '   #pm#####pm#',
+    '    ##     ##',
+    ''],
+    [
+    '   ###  ###',
+    '  #hhp##php#',
+    '  #hppppppp#',
+    '  ##phhpppm#',
+    ' #ppppppppm##',
+    '#pw##pppppppm#',
+    '#pw##ppphhhppm#',
+    '#pppppphpppppm#',
+    ' #p##mppppppppm#',
+    ' #rrp#pppppppm#',
+    '  ##m#hpmmpppm#',
+    '   #m#pmppmppm#',
+    '   #mmmmmmpmm#',
+    '    ##mmm####',
+    '   #pm### #pm#',
+    '    ##     ##'],
+    [
+    '    ###  ###',
+    '   #hhp##php#',
+    '   #hppppppp#',
+    '   ##phhpppm#',
+    '  #ppppppppm#',
+    ' #pw##ppppppm#',
+    ' #pw##pphhpppm#',
+    ' #ppppphpppppm#',
+    '  #p##pppppppm#',
+    '  #rr#pppppppm#',
+    '  #mm#hpmppppm#',
+    '  #mm#pmppmppm#',
+    '   #mmmmmpmmm#',
+    '    ##mm####',
+    '   #pm### #pm#',
+    '    ##     ##'],
+    [
+    '  ###  ###',
+    ' #hhp##php#',
+    ' #hppppppp#',
+    ' ##phhpppm##',
+    ' #pppppppppm##',
+    '#pp#pppphhpppm#',
+    '#ppp#pphppppppm#',
+    '#p##ppppppppppm#',
+    ' #pp#pppppppppm#',
+    ' #rr#pppppppppm#',
+    '  ##m#hpmpmppm#',
+    '   #m#pmppmpmm#',
+    '    #mmmmmpmm#',
+    '    ###mm####',
+    '   #pm### #pm#',
+    '    ##     ##']]
+    colors={'#':ink,'p':'ff7ead','h':'ffbfd8','m':'df4384','w':white,'r':'ff346e'}
+    for y,row in enumerate(body[step]):
+        assert len(row)<=16
+        for x,c in enumerate(row):
+            if c!=' ':p(x,y,colors[c])
+
+    if step:
+        # A bent back and a raised hip, with a single short shaded crease.
+        dx=[0,0,-1,1][step]
+        dy=[0,0,1,-1][step]
+        line([(5,9),(7,7+dy),(10+dx,6+dy),(12+dx,6+dy)],'df4384')
+        line([(8+dx,8+dy),(10+dx,7+dy),(12+dx,7+dy)],'ffbfd8')
+        line([(11+dx,12),(12+dx,11),(12+dx,10)],'b42d72')
+        line([(10+dx,13),(11+dx,12)],ink)
+        box(4,9,7,12,ink,1)
+        box(5,10,6,11,'ff7ead')
+        p(5,10,'ffbfd8')
+        p(3,10,'ff346e')
 # Special poses follow the same colour order as the residents.
 for k,(shadow,mid,hi) in enumerate(hues):
     for step in (0,1):
         canvas(16,16)
         if k==4:
-            # The pink trickster turns around and wiggles its rump.
-            for x in (4,10):
-                oval(x-2,1,x+2,5,ink)
-                oval(x-1,2,x+1,4,mid)
-            box(2,3,13,12,ink,4)
-            box(3,4,12,10,mid,3)
-            box(4,4,8,5,hi,1)
-            for x in (3,10):box(x,12,x+2,15,ink,1)
-            for x in (1,7):
-                x+=step
-                oval(x,7,x+7,14,ink)
-                oval(x+1,8,x+6,13,'ed559b')
-                box(x+2,9,x+4,10,hi,1)
+            rosa(step)
         else:
             y=step*2 if k==3 else 0
             box(1,y+2,14,13,ink,5)
@@ -516,14 +596,71 @@ for title in ['Z','!']:
     label(1,1,title,ink,1,1)
     label(1,0,title,white if title=='Z' else sun,1)
     save('SLEEP' if title=='Z' else 'ALERT')
-canvas(16,16)
-box(1,3,14,13,ink,5)
-box(2,4,13,12,'91d658',4)
-for x in (3,9):
-    line([(x,5),(x+2,6),(x,7)],ink)
-line([(5,10),(7,9),(10,10)],ink)
-box(7,11,10,14,'f95a81',1)
-save('YUCK')
+for step in [2,3]:
+    canvas(16,16)
+    rosa(step)
+    save('SWAY' if step==2 else None)
+canvas(8,8)
+for y,dy in [(3,-2),(5,1)]:
+    line([(1,y),(5,y+dy)],ink,2)
+    line([(1,y),(5,y+dy)],sun)
+save('TICKS')
+
+# Use the character's own ears, colours and outline in all of the action cels.
+def base(k):
+    canvas(16,16)
+    start=sprite_offsets['BUGS']+48*k*32
+    for tile in range(4):
+        pixels=sprites[start+64*tile:start+64*(tile+1)]
+        im.paste(Image.frombytes('P',(8,8),bytes(pixels)),(8*(tile%2),8*(tile//2)))
+for k,(shadow,mid,hi) in enumerate(hues):
+    base(k)
+    box(3,5,12,10,mid)
+    for x,dx in [(3,1),(12,-1)]:
+        line([(x,5),(x+3*dx,7),(x,8)],ink)
+        p(x+dx,7,ink)
+        p(x,9,'ff6c80')
+    box(4,9,11,13,ink,2)
+    box(6,11,10,15,ink,1)
+    box(7,11,9,14,'ff346e',1)
+    box(7,11,8,12,'ff91a0')
+    poly([(12,1),(10,4),(12,6),(15,5),(15,3)],ink)
+    oval(12,2,14,5,'40d9ff')
+    p(13,3,white)
+    save('YUCK' if k==0 else None)
+for k,(shadow,mid,hi) in enumerate(hues):
+    for step in (0,1):
+        base(k)
+        for side in (0,1):
+            x=side*12
+            y=4 if side==step else 8
+            box(x,y,x+3,y+3,ink,1)
+            box(x+1,y+1,x+2,y+2,hi)
+            x=3+side*6
+            y=12+(step==side)
+            box(x,y,x+3,y+2,ink,1)
+            box(x+1,y+1,x+2,y+1,mid)
+        save('GRIP' if not k and not step else None)
+# Three-quarter profile for glancing at the tooth and turning away.
+for k,(shadow,mid,hi) in enumerate(hues):
+    base(k)
+    box(3,5,12,10,mid)
+    box(5,10,10,11,shadow)
+    box(8,5,12,9,white,1)
+    box(11,5,12,8,ink)
+    line([(9,11),(10,10),(12,10)],ink)
+    box(1,8,5,12,ink,2)
+    box(2,9,4,11,shadow,1)
+    box(2,9,3,9,hi)
+    p(7,9,'ff6c80')
+    save('PROFILE' if k==0 else None)
+canvas(32,16)
+box(0,0,31,15,ink,5)
+box(1,1,30,14,'ffdc8c',4)
+box(1,1,30,12,'fffbb4',4)
+font['Ä']='0a000e111f1111'
+label(6,3,'BÄH!',ink,1)
+save('BAH')
 # The two option rows fit in separate, independently replaceable tile strips.
 font['?']='0e110102040004'
 def caption(cx,y,txt,c):

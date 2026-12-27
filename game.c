@@ -6,6 +6,7 @@ typedef unsigned int u32;
 #define REG(a) (*(volatile u16 *)(0x04000000 + (a)))
 #define BG ((volatile u16*)0x05000000)
 enum { A=1, B=2, START=8, RIGHT=16, LEFT=32, UP=64, DOWN=128, DIRECTIONS=240 };
+enum { IDLE, BORE, HOP, CLIMB, DESCEND, REPEL };
 enum { READY, SETUP, CHOOSE, RUN, PAUSE, DONE };
 /* One tick is 64 CPU cycles. A frame is exactly 280896 cycles. */
 enum { FRAME=4389, SECOND=1<<18, ALL=63 };
@@ -16,7 +17,7 @@ static unsigned used;
 // Occupants can move. A hole belongs to the tooth where it was drilled.
 static unsigned char kind[24],hole[24],resistance[24];
 static unsigned rng,duration;
-static int night,snacks,focus,king;
+static int night,snacks,focus,king,last_moved,last_event;
 static unsigned pick(unsigned limit) {
     rng ^= rng << 13;
     rng ^= rng >> 17;
@@ -28,6 +29,8 @@ static void populate(unsigned wait_frames) {
     static const unsigned char layouts[]={1,2,4,8,5,6,9,10};
     rng^=wait_frames*0x9e3779b9u;
     if(!rng) rng=0x75b176d1u;
+    last_moved=-1;
+    last_event=IDLE;
     duration=(25+bonus())*SECOND;
     // Shuffle the groups receiving a second resident.
     int order[6]={0,1,2,3,4,5};
@@ -60,15 +63,15 @@ static void populate(unsigned wait_frames) {
     }
 }
 
-enum { IDLE, BORE, HOP, CLIMB, DESCEND, REPEL };
-static struct { int type,src,dst,age,back; } action;
+enum { LAND=120, TRAVEL_END=166, HOP_END=82, BORE_END=154, REPEL_END=226 };
+static struct { int type,src,dst,age; } action;
+
 static int population(int group) {
     int n=0;
     for(int i=4*group;i<4*group+4;i++) n+=kind[i]!=0;
     return n;
 }
 static void start_event(int area,unsigned clean,int mode) {
-    // Physical neighbours, ordered from the leftmost to rightmost tooth.
     static const int row[]={7,6,5,4,0,1,2,3,8,9,10,11};
     int best=-1;
     for(int i=0;i<24;i++) {
@@ -85,7 +88,12 @@ static void start_event(int area,unsigned clean,int mode) {
                 dest=i;
             } else if(dest/4==area) continue;
             else if(clean&(1u<<(dest/4))) type=REPEL;
-            else if(kind[dest] || (i/4!=dest/4 && population(dest/4)>=3)) continue;
+            else {
+                // Commit to a one-way journey before showing the equipment.
+                if(kind[dest] || (last_moved==i && i/4!=dest/4)) continue;
+                if(i/4!=dest/4 && (population(i/4)<2 || population(dest/4)>=3)) continue;
+            }
+            if(type==REPEL && (mode!=3 || last_event==REPEL)) continue;
             int score=pick(10);
             if(mode==1 && type==HOP) score+=20;
             if(mode==2 && (type==CLIMB || type==DESCEND)) score+=20;
@@ -97,29 +105,33 @@ static void start_event(int area,unsigned clean,int mode) {
                 action.src=i;
                 action.dst=dest;
                 action.age=0;
-                action.back=dest/4!=i/4 && population(i/4)==1;
             }
         }
     }
 }
 static void animate(int area,unsigned clean,unsigned frame) {
     if(action.type) {
-        int i=action.src,j=action.dst;
-        if(++action.age==70 && action.type==BORE) hole[i]=1;
-        if(action.age==112) {
-            if(action.type!=BORE && action.type!=REPEL && !action.back &&
-               !(clean&(1u<<(j/4))) && !kind[j]) {
+        int type=action.type,age=++action.age;
+        int end=type==REPEL?REPEL_END:type==BORE?BORE_END:type==HOP?HOP_END:TRAVEL_END;
+        if(age==86 && type==BORE) hole[action.src]=1;
+        if(age==end) {
+            if(type==HOP || type==CLIMB || type==DESCEND) {
+                int i=action.src,j=action.dst;
                 kind[j]=kind[i];
                 kind[i]=0;
                 if(king==i) king=j;
+                last_moved=j;
             }
+            last_event=type;
             action.type=IDLE;
         }
     }
-    if(frame==125) start_event(area,clean,pick(2)?0:1);
-    if(frame==470) start_event(area,clean,2);
-    if(frame==840) start_event(area,clean,clean?3:1);
-    if(frame==1210) start_event(area,clean,pick(3));
+    if(!action.type) {
+        if(frame==125) start_event(area,clean,pick(2)?0:1);
+        if(frame==470) start_event(area,clean,2);
+        if(frame==840) start_event(area,clean,clean?3:1);
+        if(frame==1210) start_event(area,clean,pick(3));
+    }
 }
 static void copy(const void *src, unsigned dst, unsigned bytes) {
     volatile u32 *dma=(volatile u32*)0x040000d4;
@@ -152,7 +164,7 @@ static void blip(int pitch, int sweep, int level) {
     REG(0x64)=0x8000|pitch;
 }
 
-enum { S8=0, S16=1, S32=2, WIDE=7, FLIPX=1<<12, FLIPY=1<<13 };
+enum { S8=0, S16=1, S32=2, BUBBLE=6, WIDE=7, FLIPX=1<<12, FLIPY=1<<13 };
 static void put(int tile,int x,int y,int size,int flip) {
     Object *obj=oam+used++;
     obj->y=(y&255)|0x2000|((size>>2)<<14);
@@ -193,52 +205,125 @@ static int path_position(unsigned phase) {
 static unsigned sweep_phase(unsigned ticks) {
     return (ticks*(PASSES*32))/(duration/128);
 }
-static void actor(int i,int state,int selected,unsigned frame,int hits) {
+// Fixed-point smoothstep. Endpoints are exact, even on the short outer teeth.
+static int ease(int age,int length) {
+    if(age<=0) return 0;
+    if(age>=length) return 256;
+    int u=age*256/length;
+    return (u*u*(768-2*u)+32768)>>16;
+}
+static int mix(int a,int b,int f) {return a+(((b-a)*f+128)>>8);}
+static unsigned anim_clock;
+static unsigned pink(int beat,int x,int y,int flip) {
+    if(beat<12 || beat>=124) return REACT+64;
+    int swing=(beat-12)%36;
+    if(swing>=10 && swing<22) {
+        if(swing<19) put(TICKS,x+(flip?-14:8),y-6,S8,flip);
+        return SWAY+8;
+    }
+    return swing>=26 || swing<6 ? SWAY : REACT+72;
+}
+static void equipment(int type,int i,int age) {
+    int top=positions[(i%12)*2+1],base=positions[(i%12+12)*2+1];
+    int x=positions[2*i]-4;
+    int length=mix(0,base-top,age<LAND?ease(age,30):256-ease(age-LAND-6,38));
+    // The rope unrolls from the top. The ladder rises from the bottom.
+    for(int offset=0;offset+4<=length;offset+=8) {
+        int y=type==DESCEND?top+offset:base-offset-8;
+        put(type==DESCEND?ROPE:LADDER,x,y,S8,0);
+    }
+}
+static void actor(int i,int state,int selected,unsigned frame,int hits,unsigned phase) {
     int id=kind[i],x=positions[i*2],y=positions[i*2+1];
-    unsigned t=frame+i*37;
-    int flip=i%2?FLIPX:0,bob=tri(t>>1,8)/5;
+    unsigned t=anim_clock+i*37;
+    int flip=i%2?FLIPX:0,bob=tri(t>>1,8)/6;
     int pose=(t&127)>119?2:(int)((t>>4)&1);
-    int special=0,tool=0,ladder=0;
+    int special=0,tool=0,gear=0;
     if(hits>=2) pose=3;
     if(hits>=4) pose=4;
-    if(hits>=7) {pose=5; x+=tri(t>>1,2);}
+    if(hits>=7) {pose=5; x+=tri(t>>2,2);}
     if(state==CHOOSE && selected) {
-        special=REACT+16*(id-1)+8*((frame>>3)&1);
-        if(id==1) x+=tri(frame,2);
-        if(id==2) put(ALERT,x-3,y-20,S8,0);
+        special=REACT+16*(id-1)+8*((frame>>4)&1);
+        if(id==1) x+=tri(frame>>1,2);
+        if(id==2 && frame%144<76) put(ALERT,x-3,y-20,S8,0);
         if(id==3) tool=1;
-        if(id==4) bob+=tri(frame>>1,4)/2;
-        if(id==5) x+=tri(frame>>1,4)/2;
-        if(i==king) bob+=3;
+        if(id==4 && frame%70<36) {
+            int u=frame%70;
+            bob=-u*(36-u)/45;
+        }
+        if(id==5) {
+            int beat=frame%192;
+            special=beat<136?(int)pink(beat,x,y,flip):0;
+            bob=0;
+        }
     } else if(action.type && action.src==i) {
         int age=action.age,j=action.dst;
-        int dx=positions[2*j]-x,dy=positions[2*j+1]-y;
-        flip=dx<0?FLIPX:0;
+        int tx=positions[2*j],ty=positions[2*j+1];
+        int dir=tx<x?-1:1;
+        bob=0;
         if(action.type==BORE) {
-            bob=(age&2)?1:-1;
             tool=2;
-            if(age>40 && age<94) {
+            if(age>=28 && age<112) {
+                bob=(age&2)?1:0;
                 for(int sign=-1;sign<=1;sign+=2) {
                     int r=(age+sign*3)&15;
                     sprite(FOAM,x+sign*r,y+3-r/2);
                 }
             }
         } else if(action.type==REPEL) {
-            // Peek from the original tooth, grimace and turn back in place.
-            int dir=dx<0?-1:1;
-            if(age<32) x+=dir*(age/12);
-            else if(age<82) {
-                special=YUCK;
-                put(ALERT,x-3,y-20,S8,0);
-                x+=tri(age,2);
-            } else {flip^=FLIPX;x-=dir*2;}
+            // Look at the clean tooth, pull back, hold the grimace, turn away.
+            int look=ease(age,36)-ease(age-48,20);
+            int recoil=ease(age-48,20)-ease(age-170,46);
+            int shift=mix(0,3,look)-mix(0,3,recoil);
+            if(tx!=x) x+=dir*shift;
+            else y+=ty>y?shift:-shift;
+            flip=dir<0?FLIPX:0;
+            if(age<48) {
+                special=PROFILE+8*(id-1);
+                if(age>18) put(ALERT,x-3,y-21,S8,0);
+            }
+            if(age>=18 && age<164) sparkle((age-18)%50,tx,ty-4);
+            if(age>=48 && age<170) {
+                special=YUCK+8*(id-1);
+                int q=age-48;
+                if(q<24) bob=-q*(24-q)/30;
+                if(q<28 || (q>70 && q<97)) x+=tri(q>>1,2);
+                int sy=i<12?26:119;
+                int sx=positions[2*i]-15;
+                if(i==king && i<12) sx+=x<120?25:-25;
+                put(BAH,sx,sy+(q<12?tri(q,4)/2:0),BUBBLE,0);
+            } else if(age>=170) {
+                flip^=FLIPX;
+                pose=0;
+                if(age<216) special=PROFILE+8*(id-1);
+                else flip=i%2?FLIPX:0;
+            }
+        } else if(action.type==HOP) {
+            int q=age-14;
+            if(q<0) bob=age/6;
+            else if(q<=44) {
+                x=mix(x,tx,ease(q,44)); y=mix(y,ty,ease(q,44));
+                bob=-q*(44-q)/44;
+                flip=dir<0?FLIPX:0;
+                special=GRIP+16*(id-1)+8*(q>=22);
+            } else {
+                x=tx;y=ty;flip=j%2?FLIPX:0;
+                bob=q<56?(56-q)/5:0;
+            }
         } else {
-            int f=action.back?(age<56?age*2:224-age*2):age;
-            if(action.type==HOP) bob-=f*(112-f)/280;
-            else ladder=action.type==CLIMB?LADDER:ROPE;
-            x+=dx*f/112;
-            y+=dy*f/112;
-            if(action.back && age>56) flip^=FLIPX;
+            gear=action.type;
+            int q=age-30;
+            int progress=ease(q,LAND-30);
+            if(gear==CLIMB && q>0 && q<90) {
+                // Five deliberate steps, with a brief hold on each rung.
+                progress=(256*(q/18)+ease(q%18,13))/5;
+            }
+            y=mix(y,ty,progress);
+            if(age>=20 && age<LAND) {
+                special=GRIP+16*(id-1)+8*(gear==DESCEND?0:((age-20)/18)&1);
+                if(gear==DESCEND) x+=tri((age-20)>>2,4)/2;
+            }
+            if(age>=LAND && age<LAND+14) bob=(age-LAND)*(LAND+14-age)/24;
         }
     } else if(!selected && (state==RUN || state==CHOOSE || state==READY)) {
         if(id==2 && (t%320)<132) {
@@ -247,29 +332,37 @@ static void actor(int i,int state,int selected,unsigned frame,int hits) {
         } else if(id==4 && (t%280)<40) {
             int r=t%40;
             bob-=r*(40-r)/48;
-        } else if(id==5 && (t%330)<60) {
-            special=REACT+64+8*((t>>3)&1);
+        } else if(id==5 && (t%430)<136) {
+            special=pink(t%430,x,y,flip);
+            bob=0;
         } else if(id==1 && (t%400)<54) {
             flip^=(t&16)?FLIPX:0;
         }
     }
-    if(i==king && hits<4) sprite(CROWN,x,y-14+bob);
+    if(i==king) {
+        if(hits<4) sprite(CROWN,x,y-14+bob);
+        else if(hits==4) {
+            int a=(phase-(4*PASS-1-(512+(i%4)*1024)))/48;
+            if(a<28) sprite(CROWN,x+a/3,y-14-a*(28-a)/28);
+            else sparkle(a-28,x+9,y-14);
+        }
+    }
     if(tool) {
-        int drop=tool==1?(int)((frame>>2)%14):0;
+        int age=action.age;
+        int drop=tool==1?mix(-3,6,ease(frame>60?60:(int)frame,30)):
+                mix(-5,1,ease(age,28)-ease(age-112,42));
+        if(tool==2 && age>=28 && age<112) drop+=tri(age,4)/2;
         sprite(DRILL,x+5,y+2+drop+bob);
     }
     int tile=special?special:BUGS+8*(6*(id-1)+pose);
     put(tile,x-7,y-12+bob,S16,flip);
-    if(ladder) {
-        int top=positions[(i%12)*2+1],bottom=164-top;
-        for(int yy=top;yy<bottom-5;yy+=8) put(ladder,x-4,yy,S8,0);
-    }
+    if(gear) equipment(gear,i,action.age);
 }
 static void residents(int area,unsigned clean,int state,unsigned frame,unsigned ticks) {
     unsigned phase=sweep_phase(ticks);
     for(int i=0;i<24;i++) {
         int x=positions[2*i],y=positions[2*i+1];
-        unsigned t=frame+i*37;
+        unsigned t=anim_clock+i*37;
         if(clean&(1u<<(i/4))) {
             if(state==DONE && (i==1 || i==2)) sprite(SMILE,x-1,y-1);
             else sparkle(t&255,x-2,y-2);
@@ -295,7 +388,7 @@ static void residents(int area,unsigned clean,int state,unsigned frame,unsigned 
                 continue;
             }
         }
-        if(kind[i]) actor(i,state,selected,frame,hits);
+        if(kind[i] && !(action.type && action.src==i)) actor(i,state,selected,frame,hits,phase);
         if(hole[i]) {
             int small=small_hole[i];
             put(HOLE+8*small,x-7,y-4-small,S16,i%2?FLIPX:0);
@@ -303,27 +396,25 @@ static void residents(int area,unsigned clean,int state,unsigned frame,unsigned 
     }
 }
 static void scrub(int area,unsigned phase,unsigned frame) {
-    int u=path_position(phase)-512;
-    if(u<0) u=0;
-    if(u>3072) u=3072;
-    int segment=u==3072?2:u/1024;
-    int f=u-segment*1024;
-    const unsigned char *p=positions+8*area+2*segment;
-    int x=p[0]+((p[2]-p[0])*f>>10);
-    int y=p[1]+((p[3]-p[1])*f>>10);
-    // Keep the handle on the same side throughout each pass.
+    int pos=path_position(phase);
+    int tooth=pos/1024,local=pos%1024,i=4*area+tooth;
+    int side=area%3==1?-1:1;
+    int x=positions[2*i], y=positions[2*i+1];
+    // Match position at all tooth boundaries, including the two turnarounds.
+    int left=tooth?(x+positions[2*i-2])/2:x-side*5;
+    int right_edge=tooth<3?(x+positions[2*i+2])/2:x+side*5;
+    int ly=tooth?(y+positions[2*i-1])/2:y;
+    int ry=tooth<3?(y+positions[2*i+3])/2:y;
+    if(kind[i] && phase/PASS<resistance[i]) {
+        int xa=x-side*5,xb=x+side*5;
+        if(local<128) x=mix(left,xa,local*2);
+        else if(local<384) x=mix(xa,xb,ease(local-128,256));
+        else if(local<640) x=mix(xb,xa,ease(local-384,256));
+        else if(local<896) x=mix(xa,xb,ease(local-640,256));
+        else x=mix(xb,right_edge,(local-896)*2);
+    } else x=local<512?mix(left,x,local/2):mix(x,right_edge,(local-512)/2);
+    y=local<512?mix(ly,y,local/2):mix(y,ry,(local-512)/2);
     int down=area>=3?-1:1, right=area%3==2?-1:1;
-    // A small back-and-forth stroke over the resident, within the same pass.
-    int tooth=path_position(phase)/1024;
-    int local=path_position(phase)%1024;
-    int i=4*area+tooth;
-    if(kind[i] && phase/PASS<resistance[i] && local>=128 && local<896) {
-        int beat=local-128;
-        int offset=beat<256?beat-128:beat<512?384-beat:beat-640;
-        int side=area%3==1?-1:1;
-        x=positions[2*i]+side*(offset*5/128);
-        y=positions[2*i+1];
-    } else x+=tri(frame,8)/2;
     y+=tri(frame+4,8)/3-(down>0?4:0);
     for(int j=0;j<4;j++){
         int t=(frame*2+j*15)&63;
@@ -430,6 +521,9 @@ static void draw(int state,int area,unsigned clean,unsigned ticks,unsigned frame
         if(state==CHOOSE) selector(area,clean,frame);
         if(state==PAUSE) button(65);
         if(state==DONE) {button(65+tri(frame>>2,4)/2);celebration(frame);}
+        // OAM entries with smaller indices cover later entries. Keep a travelling
+        // character in front of the handle, even while crossing the midline.
+        if(action.type) actor(action.src,state,0,frame,0,phase);
         if(state==RUN) scrub(area,phase,frame);
         residents(area,clean,state,frame,ticks);
         if(state!=CHOOSE) {
@@ -453,7 +547,7 @@ static void draw(int state,int area,unsigned clean,unsigned ticks,unsigned frame
 }
 void game(void) {
     init();
-    rng=night=snacks=focus=0;
+    rng=night=snacks=focus=anim_clock=0;
     action.type=IDLE;
     for(int i=0;i<24;i++) kind[i]=0;
     populate(0);
@@ -491,7 +585,7 @@ void game(void) {
             } else {
                 if(pressed&DIRECTIONS) {
                     int next=move_cursor(area,clean,pressed);
-                    if(next!=area) blip(1850,0x17,3);
+                    if(next!=area) {frame=0;blip(1850,0x17,3);}
                     area=next;
                 }
                 if(pressed&A) {
@@ -518,7 +612,7 @@ void game(void) {
         if(state==RUN) animate(area,clean,frame);
         draw(state,area,clean,ticks,frame);
         clock++;
-        if(state!=PAUSE) frame++;
+        if(state!=PAUSE) {frame++;anim_clock++;}
         if(state==RUN){
             ticks+=FRAME;
             if(ticks>=duration) {

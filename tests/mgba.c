@@ -77,7 +77,7 @@ static int resident_count(int clean,int active,int *moods) {
         int y=gba->busRead16(gba,o);
         if(y&0x200) continue;
         int t=gba->busRead16(gba,o+4)&1023;
-        if(!((t>=BUGS && t<SHINE) || (t>=REACT && t<CROWN) || t==YUCK)) continue;
+        if(!((t>=BUGS && t<SHINE) || (t>=REACT && t<CROWN) || (t>=SWAY && t<TICKS) || (t>=YUCK && t<BAH))) continue;
         total++;
         int x=(gba->busRead16(gba,o+2)&511)+7;
         y=(y&255)+12;
@@ -149,7 +149,7 @@ int main(int argc,char **argv){
         if(keys[z]) show(6,keys[z]);
         show(54,0);
         menu(area,clean,seconds);
-        assert(count(REACT,CROWN)>0);
+        assert(count(REACT,CROWN)+count(SWAY,TICKS)>0);
         assert(count(STAR,CONFETTI)==1);
         int start=0,done=0,extra=0,coverage=0,passes=0,moods=0;
         for(int f=1;f<=1820;f++) {
@@ -169,7 +169,7 @@ int main(int argc,char **argv){
                 climbs+=!!count(LADDER,ROPE);
                 ropes+=!!count(ROPE,SLEEP);
                 drills+=!!count(DRILL,LADDER);
-                refusals+=!!count(YUCK,YUCK+8);
+                refusals+=!!count(YUCK,GRIP);
                 holes+=!!count(HOLE,BUGS);
             }
             if(f==500 && !z) {
