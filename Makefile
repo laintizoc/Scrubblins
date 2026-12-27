@@ -22,6 +22,8 @@ check: all
 	$(CC) -O2 -Wall $(CPPFLAGS) tests/mgba.c $(LDFLAGS) -lmgba -o build/check
 	build/check $(ROM)
 	build/check $(ROM) /dev/null 5 custom
+	build/check $(ROM) /dev/null 0 ordered
+	build/check $(ROM) /dev/null 0 random
 
 clean:
 	rm -rf build $(ROM)

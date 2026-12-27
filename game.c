@@ -20,6 +20,7 @@ static unsigned used;
 // Occupants can move. A hole belongs to the tooth where it was drilled.
 static unsigned char kind[24],hole[24],resistance[24];
 static unsigned rng,duration;
+static unsigned anim_clock,rest_since[24];
 static int night,snacks,focus,king,last_moved,last_event;
 static unsigned pick(unsigned limit) {
     rng ^= rng << 13;
@@ -90,6 +91,8 @@ static void populate(unsigned wait_frames) {
     unsigned char prev[24];
     for(int i=0;i<24;i++) {
         prev[i]=kind[i]; kind[i]=0;hole[i]=0;crumb[i]=0;
+        // Stagger the wait before the first nap, never the nap itself.
+        rest_since[i]=anim_clock-(i*97)%300;
     }
     // One resident per available region first. Fill spare slots in shuffled order.
     for(int turn=0;turn<4 && to_place;turn++) for(int a=0;a<6 && to_place;a++) {
@@ -174,6 +177,7 @@ static void flee(int area,unsigned clean) {
 static void finish_trip(void) {
     int i=action.src,j=action.dst;
     kind[j]=kind[i];kind[i]=0;
+    rest_since[j]=anim_clock;
     if(king==i) king=j;
     last_moved=j;
     action.type=IDLE;
@@ -254,10 +258,14 @@ static int pursue(int area,unsigned clean) {
     }
     return 0;
 }
+// Half-rate idle animation. A nap lasts 360 ticks (about twelve seconds).
+static int asleep(int i) {
+    return kind[i]==2 && (anim_clock-rest_since[i])%660>=300;
+}
 static void start_event(int area,unsigned clean,int mode) {
     int best=-1;
     for(int i=0;i<24;i++) {
-        if(!kind[i] || i==meal || setting_up(i) || i/4==area || (clean&(1u<<(i/4)))) continue;
+        if(!kind[i] || asleep(i) || i==meal || setting_up(i) || i/4==area || (clean&(1u<<(i/4)))) continue;
         for(int dir=-1;dir<=1;dir++) {
             int dest=dir?neighbour(i,dir):(i+12)%24;
             int type=dir?HOP:(i<12?DESCEND:CLIMB);
@@ -315,25 +323,27 @@ static void animate(int area,unsigned clean,unsigned frame) {
         if(age==86 && type==BORE) hole[action.src]=1;
         if(age==end) {
             if(type!=BORE && type!=REPEL) finish_trip();
+            else rest_since[action.src]=anim_clock;
             last_event=type;
             action.type=IDLE;
         }
     }
+    // Scene time advances twice per three video frames. Do not start a
+    // long event when the area is about to finish. Leave room for landings.
     build_sites(area,clean);
-    if(frame>=24) snack(area,clean);
+    if(frame>=62) snack(area,clean);
     if(player>=0 && ++playtime>=192) player=-1;
-    if(!action.type && player<0) {
-        if(frame==125 || (frame==1210 && round_seconds()>=24)) {
-            player=loose_player(area,clean,0,previous_player);
-            if(player<0 && frame==125 && previous_player>=0)
-                player=loose_player(area,clean,0,-1);
-            if(player>=0) previous_player=player;
-            playtime=0;
-            if(player<0 && !pursue(area,clean)) start_event(area,clean,pick(frame==125?2:3));
-        }
-        if(frame==470 && !pursue(area,clean)) start_event(area,clean,2);
-        if(frame==840) start_event(area,clean,clean?3:1);
+    if(action.type || player>=0 || meal>=0 || frame<160 || (frame-160)%400) return;
+    if(frame+256>=(unsigned)round_seconds()*39) return;
+    int slot=(frame-160)/400;
+    if(slot%3==0) {
+        player=loose_player(area,clean,0,previous_player);
+        if(player<0 && previous_player>=0) player=loose_player(area,clean,0,-1);
+        if(player>=0) {previous_player=player;playtime=0;return;}
     }
+    if(pursue(area,clean)) return;
+    if(slot%3==1) start_event(area,clean,clean && pick(2)?3:2);
+    else start_event(area,clean,pick(3));
 }
 static void copy(const void *src, unsigned dst, unsigned bytes) {
     volatile u32 *dma=(volatile u32*)0x040000d4;
@@ -434,7 +444,7 @@ static int ease(int age,int length) {
     return (u*u*(768-2*u)+32768)>>16;
 }
 static int mix(int a,int b,int f) {return a+(((b-a)*f+128)>>8);}
-static unsigned anim_clock;
+
 static unsigned pink(int beat,int x,int y,int flip) {
     if(beat<12 || beat>=124) return REACT+64;
     int swing=(beat-12)%36;
@@ -539,7 +549,7 @@ static void roadworks(int area) {
         if(u<32) y-=u*(32-u)/48;
         else if(u<44) y+=(u-32)*(44-u)/15;
         if(age<48) x+=(x<positions[2*i]?1:-1);
-        sprite(FENCE+8*((age/19)&1),x,y);
+        sprite(FENCE+8*((age/30)&1),x,y);
         if(age>=43 && age<54) {
             put(TICKS,x-14,y-7,S8,FLIPX);
             put(TICKS,x+8,y-7,S8,0);
@@ -568,6 +578,7 @@ static void munch(int i) {
 static void actor(int i,int state,int selected,unsigned frame,int hits,unsigned phase) {
     int id=kind[i],x=positions[i*2],y=positions[i*2+1];
     unsigned t=anim_clock+i*37;
+    frame/=2;
     int flip=i%2?FLIPX:0,bob=tri(t>>1,8)/6;
     int pose=(t&127)>119?2:(int)((t>>4)&1);
     int special=0,tool=0,gear=0;
@@ -579,12 +590,12 @@ static void actor(int i,int state,int selected,unsigned frame,int hits,unsigned 
         if(id==1) x+=tri(frame>>1,2);
         if(id==2 && frame%144<76) put(ALERT,x-3,y-20,S8,0);
         if(id==3) tool=1;
-        if(id==4 && frame%70<36) {
-            int u=frame%70;
+        if(id==4 && frame%120<36) {
+            int u=frame%120;
             bob=-u*(36-u)/45;
         }
         if(id==5) {
-            int beat=frame%192;
+            int beat=frame%260;
             special=beat<136?(int)pink(beat,x,y,flip):0;
             bob=0;
         }
@@ -688,16 +699,16 @@ static void actor(int i,int state,int selected,unsigned frame,int hits,unsigned 
         x-=dir;
         bob=tri(frame>>1,4)/2;
     } else if(!selected && (state==RUN || state==CHOOSE || state==READY)) {
-        if(id==2 && (t%320)<132) {
-            pose=2;
-            put(SLEEP,x+1,y-15-(int)((t>>2)%8),S8,0);
-        } else if(id==4 && (t%280)<40) {
-            int r=t%40;
+        if(asleep(i)) {
+            pose=2;bob=0;
+            put(SLEEP,x+1,y-15-(int)((t>>3)%8),S8,0);
+        } else if(id==4 && (t%390)<40) {
+            int r=t%390;
             bob-=r*(40-r)/48;
-        } else if(id==5 && (t%430)<136) {
-            special=pink(t%430,x,y,flip);
+        } else if(id==5 && (t%610)<136) {
+            special=pink(t%610,x,y,flip);
             bob=0;
-        } else if(id==1 && (t%400)<54) {
+        } else if(id==1 && (t%500)<54) {
             flip^=(t&16)?FLIPX:0;
         }
     }
@@ -835,6 +846,22 @@ static int gap_arc(int i,int local) {
     if(next && local>800) return ease(local-800,736);
     return 0;
 }
+// The first four passes on a side group follow the biting edge. Roll
+// around the return stroke, between two contacts, with no extra time.
+static int face_weight(int area,unsigned phase) {
+    if(area%3==0) return 256;
+    int delta=(int)phase-4*PASS;
+    return ease(delta+480,960);
+}
+static int face_angle(int area,unsigned phase) {
+    return mix(0,4,face_weight(area,phase));
+}
+// One smooth up-and-down motion per tooth. The horizontal movement of
+// the brush supplies the other component of the small circular strokes.
+static int face_motion(int local,int radius) {
+    int t=(local+256)%1024;
+    return mix(-radius,radius,ease(t>512?1024-t:t,512));
+}
 static void scrub(int area,unsigned phase,unsigned frame) {
     int pos=path_position(phase);
     int tooth=pos/1024,local=pos%1024,i=4*area+tooth;
@@ -862,15 +889,24 @@ static void scrub(int area,unsigned phase,unsigned frame) {
     int down=area>=3?-1:1, right=area%3==2?-1:1;
     int arc=gap_arc(i,local);
     int depth=local<512?local:1024-local;
-    int pressure=soft?ease(depth,224):0;
-    int vibration=tri(frame+4,8)/3;
-    int lift=down>0?19-(y-53)/2:15-(111-y)/2;
-    y+=mix(mix(vibration,down*2,pressure),down*lift,arc)-(down>0?4:0);
-    int bubbles=dental[i]==GAP?0:soft?2:4;
+    int weight=face_weight(area,phase);
+    int soft_touch=soft?ease(depth,224):0;
+    int tilt_y=face_motion(local,area%3?3:5);
+    tilt_y=mix(tilt_y,tilt_y/2,soft_touch);
+    // Coordinates are measured from the gum towards the mouth. The
+    // bristle tips are at row 3 in profile and the back is centred at 10.
+    int crown=down>0?y:164-y;
+    int edge=12-(crown-53)/2;
+    int bite=edge-5+mix(tri(frame>>1,8)/5,1,soft_touch);
+    int front=-10+tilt_y;
+    int offset=mix(bite,front,weight);
+    offset=mix(offset,edge+2<9?9:edge+2,arc);
+    y+=down*offset;
+    int bubbles=dental[i]==GAP?0:soft?2:3;
     for(int j=0;j<bubbles;j++){
-        int t=((soft?frame:frame*2)+j*(soft?31:15))&63;
+        int t=(frame/(soft?3:2)+j*(soft?31:21))&63;
         int bx=x+((j*7+3)%19)-9+tri(t/2+j,4);
-        int by=y+down*(9-t/5);
+        int by=y+down*(mix(6,13,weight)-t/8);
         sprite(FOAM+8*(soft?(t/16)%2:(t/16)%3),bx,by);
     }
     int fx=(right<0?FLIPX:0)|(down<0?FLIPY:0);
@@ -887,6 +923,20 @@ static void celebration(unsigned t) {
 }
 // The displayed columns are left, front, right. Internal IDs are
 // front, left, right in each jaw, matching the six palette banks.
+enum { MANUAL, ORDERED, SHUFFLE, MODES=3, PREVIEW=180 };
+static int zone_mode;
+// Choose only among groups with teeth that have not yet been brushed.
+// Reading order is upper left to right, then lower left to right.
+static int next_area(int current,unsigned clean) {
+    static const int reading_order[]={1,0,2,4,3,5};
+    int open[6],n=0;
+    for(int k=0;k<6;k++) {
+        int a=zone_mode==MANUAL?(current+1+k)%6:reading_order[k];
+        if(!(clean&(1u<<a))) open[n++]=a;
+    }
+    if(!n) return -1;
+    return open[zone_mode==SHUFFLE?pick(n):0];
+}
 static int move_cursor(int area,unsigned clean,unsigned key) {
     static const int grid[3]={1,0,2};
     int row=area/3,col=grid[area%3];
@@ -907,7 +957,7 @@ static int move_cursor(int area,unsigned clean,unsigned key) {
     }
     return area;
 }
-// Place the guide just inside the mouth. The arrow remains in both variants.
+// Place the guide just inside the mouth.
 static void guide(int area) {
     static const unsigned char front[]={69,69,70,70,71,71,70,70,69,69,69};
     static const unsigned char side[]={70,70,71,72,73,74,76,78};
@@ -934,10 +984,11 @@ static void selector(int area,unsigned clean,unsigned frame) {
     static const int cx[3]={120,48,191};
     int n=0;
     for(unsigned m=clean&~skipped();m;m>>=1) n+=m&1;
-    int bounce=tri(frame>>2,4)/2;
+    int bounce=tri(frame>>3,4)/2;
     int y=75;
     put(POINTER,cx[area%3]-7,area<3?y+bounce:149-y-bounce,S16,area<3?0:FLIPY);
     guide(area);
+    if(zone_mode!=MANUAL) put(NUM+8*(3-frame/60),76,145,S16,0);
     sprite(STAR,189,151);
     put(NUM+8*n,199,145,S16,0);
     put(NUM+8*n_areas(),221,145,S16,0);
@@ -981,8 +1032,8 @@ static void refresh_crowns(void) {
 static void settings_digits(void) {
     for(int k=0;k<3;k++) {
         int n=seconds[k];
-        if(n>=10) put(NUM+8*(n/10),166,41+k*25,S16,0);
-        put(NUM+8*(n%10),178,41+k*25,S16,0);
+        if(n>=10) put(NUM+8*(n/10),166,32+k*20,S16,0);
+        put(NUM+8*(n%10),178,32+k*20,S16,0);
     }
 }
 static void editor(unsigned frame) {
@@ -991,25 +1042,39 @@ static void editor(unsigned frame) {
     for(int h=0;h<2;h++) for(int v=0;v<2;v++)
         put(BRACKET,x-10+h*13,y-12+v*17,S8,(h?FLIPX:0)|(v?FLIPY:0));
 }
-static void screens(int state,int area) {
+static void screens(int state,int area,unsigned phase) {
+    static int loaded_angle,mode_row;
     static int prev,day_row,snack_row,previous_button,heading,field;
     if(REG(0)==0x80) {
-        prev=heading=field=-1;
+        prev=heading=field=mode_row=-1;loaded_angle=0;
         previous_button=0;
         day_row=snack_row=-1;
     }
     int title=state==READY?0:state==SETUP?9:state==EDIT?10+dental[tooth_at(edit_pos)]:
               state==PAUSE?7:state==DONE?8:area+1;
+    if(state==RUN) {
+        int angle=face_angle(area,phase);
+        title=13+area+(angle>=2?6:0);
+        if(loaded_angle!=angle) {
+            copy(brushes+angle*3072,0x06010000+32*BRUSH,3072);
+            loaded_angle=angle;
+        }
+    }
     if(state==OPTIONS) {
+        int row=zone_mode+MODES*(setting==4);
         if(prev!=OPTIONS || field!=setting) {
-            if(prev==OPTIONS) copy(settings+setting*38400+240*32,0x06000000+240*32,240*104);
+            if(prev==OPTIONS) copy(settings+setting*38400+240*24,0x06000000+240*24,240*88);
             else copy(settings+setting*38400,0x06000000,38400);
         }
+        if(prev!=OPTIONS || mode_row!=row)
+            copy(mode_rows+row*5760,0x06000000+240*112,5760);
+        mode_row=row;
         field=setting;heading=-1;prev=OPTIONS;
         return;
     }
     if(title!=heading){
-        const unsigned char *data=title>=10?edit_titles+(title-10)*5760:
+        const unsigned char *data=title>=13?surface_labels+(title-13)*5760:
+                                  title>=10?edit_titles+(title-10)*5760:
                                    title==9?setup_title:headers+title*5760;
         copy(data,0x06000000,5760);
         heading=title;
@@ -1031,7 +1096,7 @@ static void screens(int state,int area) {
             copy(night?evening:palette,0x05000000,sizeof(palette));
         } else if(dirty) refresh_crowns();
         if(prev!=state) {
-            const unsigned char *footer=state==CHOOSE?choices:state==READY?start_hint:
+            const unsigned char *footer=state==CHOOSE?(zone_mode==MANUAL?choices:auto_hint):state==READY?start_hint:
                                         state==EDIT?edit_hint:background+240*144;
             copy(footer,0x06000000+240*144,sizeof(choices));
         }
@@ -1054,14 +1119,14 @@ static void draw(int state,int area,unsigned clean,unsigned ticks,unsigned frame
     if(state==SETUP) {
         int n=n_bugs();
         for(int i=0;i<n;i++) {
-            int tile=BUGS+ROLE_TILES*(i%ROLES)+4*(((frame+i*7)>>4)&1);
-            sprite(tile,120+(2*i-n+1)*10,131+tri((frame>>1)+i*4,4)/2);
+            int tile=BUGS+ROLE_TILES*(i%ROLES)+4*(((frame+i*7)>>5)&1);
+            sprite(tile,120+(2*i-n+1)*10,131+tri((frame>>2)+i*4,4)/2);
         }
     } else if(state!=OPTIONS && state!=EDIT) {
-        if(state==READY) button(65+tri(frame>>2,4)/2);
+        if(state==READY) button(65+tri(frame>>3,4)/2);
         if(state==CHOOSE) selector(area,clean,frame);
         if(state==PAUSE) button(65);
-        if(state==DONE) {button(65+tri(frame>>2,4)/2);celebration(frame);}
+        if(state==DONE) {button(65+tri(frame>>3,4)/2);celebration(frame/2);}
         // OAM entries with smaller indices cover later entries. Keep a travelling
         // character in front of the handle, even while crossing the midline.
         if(state==RUN || state==PAUSE) {
@@ -1085,13 +1150,14 @@ static void draw(int state,int area,unsigned clean,unsigned ticks,unsigned frame
     unsigned progress=ticks*16/duration;
     vblank();
     copy(oam,0x07000000,sizeof(oam));
-    screens(state,area);
+    screens(state,area,phase);
     set_colours(state,area,clean,phase);
     meters(state,area,clean,progress);
     REG(0)=0x1140;
 }
 static void reset_game(void) {
     rng=night=snacks=focus=anim_clock=0;
+    zone_mode=MANUAL;
     seconds[0]=25;seconds[1]=2;seconds[2]=5;
     action.type=IDLE;
     reset_props();
@@ -1127,12 +1193,15 @@ void game(void) {
                 state=origin;frame=0;
                 if(state==READY) {populate(clock);king=-1;}
             } else if(state==OPTIONS) {
-                if(pressed&UP) setting=(setting+3)%4;
-                if(pressed&DOWN) setting=(setting+1)%4;
+                if(pressed&UP) setting=(setting+4)%5;
+                if(pressed&DOWN) setting=(setting+1)%5;
                 if(setting<3) {
                     if(pressed&LEFT) adjust_time(setting,-1);
                     if(pressed&RIGHT) adjust_time(setting,1);
                     if(pressed&A) setting++;
+                } else if(setting==4) {
+                    if(pressed&LEFT) zone_mode=(zone_mode+MODES-1)%MODES;
+                    if(pressed&(RIGHT|A)) zone_mode=(zone_mode+1)%MODES;
                 } else if(pressed&A) {state=EDIT;frame=0;}
             } else if(pressed&B) state=OPTIONS;
             else {
@@ -1165,7 +1234,7 @@ void game(void) {
                 frame=0;escaped=0;
                 if(clean==ALL) {origin=SETUP;state=EDIT;setting=3;clean=0;}
                 else {
-                    while(clean&(1u<<area)) area++;
+                    area=next_area(-1,clean);
                     state=CHOOSE;
                 }
                 blip(1740,0x17,4);
@@ -1174,7 +1243,7 @@ void game(void) {
             if(pressed&B && clean==skipped()) {
                 state=SETUP;focus=1;player=-1;action.type=IDLE;
             } else {
-                if(pressed&DIRECTIONS) {
+                if(zone_mode==MANUAL && (pressed&DIRECTIONS)) {
                     int next=move_cursor(area,clean,pressed);
                     if(next!=area) {
                         if(action.type==FLEE) finish_trip();
@@ -1182,12 +1251,13 @@ void game(void) {
                     }
                     area=next;
                 }
+                for(int i=area*4;i<area*4+4;i++) rest_since[i]=anim_clock;
                 if(action.type==FLEE && ++action.age>=34) finish_trip();
                 if(!escaped && (frame>=8 || (pressed&A))) {flee(area,clean);escaped=1;}
-                if(!action.type && frame%244==48) {
+                if(!action.type && frame%525==60) {
                     player=loose_player(area,clean,1,-1);playtime=0;
-                } else if(player>=0 && ++playtime>=192) player=-1;
-                if(pressed&A) {
+                } else if(player>=0 && frame%3!=2 && ++playtime>=192) player=-1;
+                if((pressed&A) || (zone_mode!=MANUAL && frame>=PREVIEW)) {
                     player=-1;
                     unsigned strength=12;
                     for(int i=4*area;i<4*area+4;i++) {
@@ -1209,10 +1279,10 @@ void game(void) {
                 blip(1750,0x17,5);
             }
         }
-        if(state==RUN) animate(area,clean,frame);
+        if(state==RUN && frame%3!=2) animate(area,clean,frame-frame/3);
         draw(state,area,clean,ticks,frame);
         clock++;
-        if(state!=PAUSE) {frame++;anim_clock++;}
+        if(state!=PAUSE) {frame++;if(!(frame&1)) anim_clock++;}
         if(state==RUN){
             ticks+=FRAME;
             if(ticks>=duration) {
@@ -1224,7 +1294,7 @@ void game(void) {
                     blip(1770,0x27,8);
                 } else {
                     state=CHOOSE;
-                    do {area=(area+1)%6;} while(clean&(1u<<area));
+                    area=next_area(area,clean);
                     blip(1720,0x27,6);
                 }
             }

@@ -501,6 +501,54 @@ oval(80,15,82,17,0)
 whole=im
 im=whole.crop((0,0,64,32));save('BRUSH')
 im=whole.crop((64,0,96,32));save('HANDLE')
+# The handle tilts out of the way as the bristles roll onto the face of
+# the tooth. ROM stores the five angles. Only one occupies OBJ RAM.
+brushes=bytearray(sprites[sprite_offsets['BRUSH']:])
+for angle in range(1,5):
+    canvas(96,32)
+    def shaft(x):
+        return 16+round(angle*(min(77,max(15,x))-44)/16)
+    def bar(x0,x1,y0,y1,c,r=0):
+        for x in range(x0,x1+1):
+            bevel=max(0,r-min(x-x0,x1-x))
+            bevel=(bevel*bevel+r)//(r+1)
+            box(x,shaft(x)+y0+bevel,x,shaft(x)+y1-bevel,c)
+    bar(5,74,-5,5,ink,4)
+    bar(6,73,-4,4,sea,3)
+    bar(6,72,-4,2,aqua,3)
+    bar(8,68,-4,-3,white)
+    bar(36,90,-7,7,ink,6)
+    bar(37,89,-6,6,'ee7032',5)
+    bar(38,88,-6,4,sun,4)
+    bar(41,83,-5,-4,'fffbb4')
+    for x in range(45,68,5):
+        line([(x,shaft(x)-2),(x-2,shaft(x-2)+2)],'fa9628',2)
+    cy=shaft(81)
+    oval(78,cy-3,84,cy+3,'ee7032')
+    oval(79,cy-2,83,cy+2,ink)
+    oval(80,cy-1,82,cy+1,0)
+    # Foam and tips peek out around the turquoise back of the brush.
+    low=15+angle//2
+    box(2,2,24,low,ink,5)
+    box(3,3,23,low-1,'68bfea',4)
+    for x in range(4,22,3):
+        box(x,4+(x==4),x+1,low-3,white)
+    top=13-angle*2
+    box(2,top-1,24,low+2,ink,4)
+    box(3,top,23,low+1,sea,3)
+    box(4,top,22,low-1,aqua,2)
+    box(6,top,19,top+1,white,1)
+    if angle>1:
+        for x in (9,13,17):
+            box(x-1,top+3,x+1,low-2,sea,1)
+            p(x,top+3,'68bfea')
+    if angle>=3:
+        for x,y in [(2,8),(5,4),(20,4),(23,11)]:
+            oval(x-2,y-2,x+2,y+2,sea)
+            oval(x-1,y-1,x+1,y+1,white)
+    brushes.extend(tiles(im.crop((0,0,64,32))))
+    brushes.extend(tiles(im.crop((64,0,96,32))))
+array('brushes',brushes)
 canvas(16,16)
 for x in [3,10]:
     line([(x,7),(x+1,5),(x+2,5),(x+3,7)],navy)
@@ -905,27 +953,27 @@ array('setup_title',tiles(im))
 def centered(y,txt):
     label((240-width(txt))//2,y,txt,white,b=1)
 options=[]
-for active in range(4):
+for active in range(5):
     stripe(160)
-    box(0,0,239,23,navy)
-    centered(5,'EINSTELLUNGEN')
-    label(22,27,'PUTZZEIT JE BEREICH',aqua,1)
+    box(0,0,239,19,navy)
+    centered(3,'EINSTELLUNGEN')
+    label(22,21,'PUTZZEIT JE BEREICH',aqua,1)
     for k,txt in enumerate(('NICHTS','WENIG','VIEL','WACKELZAHNMODUS')):
-        y=37+25*k
-        c=card(10,y,219,21,active==k,True)
-        caption(26+(len(txt)*9-2)//2,y+6,txt,c)
+        y=30+20*k
+        c=card(10,y,219,17,active==k,True)
+        caption(26+(len(txt)*9-2)//2,y+4,txt,c)
         if k==3:
-            badge(177,y+5,28,'A',white if active==k else aqua)
+            badge(177,y+3,28,'A',white if active==k else aqua)
         else:
-            box(153,y+2,208,y+19,'283563',4)
+            box(153,y+1,208,y+16,'283563',4)
             if k:
-                box(157,y+10,163,y+11,aqua)
-                box(160,y+7,161,y+14,aqua)
-            label(195,y+7,'S',aqua,1)
+                box(157,y+8,163,y+9,aqua)
+                box(160,y+5,161,y+12,aqua)
+            label(195,y+5,'S',aqua,1)
             if active==k:
                 for direction in [-1,1]:
                     x=181+direction*36
-                    poly([(x+3*direction,y+10),(x-2*direction,y+5),(x-2*direction,y+15)],navy)
+                    poly([(x+3*direction,y+8),(x-2*direction,y+3),(x-2*direction,y+13)],navy)
     box(0,140,239,159,navy)
     badge(10,144,14,'B')
     caption(66,146,'ZURÜCK',white)
@@ -933,6 +981,41 @@ for active in range(4):
     caption(199,146,'FERTIG',white)
     options.extend(tiles(im))
 array('settings',options)
+modes=[]
+for focused in (False,True):
+    for title in ('SELBER WÄHLEN','LINKS NACH RECHTS','ZUFÄLLIG'):
+        stripe(24)
+        c=card(10,1,219,19,focused,True)
+        caption(44,6,'ZONEN',c)
+        box(91,3,207,18,navy,4)
+        label(149-width(title,1)//2,7,title,white,1)
+        if focused:
+            for x,dx in [(81,-1),(217,1)]:
+                poly([(x+dx*3,10),(x-dx*2,5),(x-dx*2,15)],navy)
+        modes.extend(tiles(im))
+array('mode_rows',modes)
+canvas(240,16)
+box(0,0,239,15,navy)
+legend(5,'LOS IN')
+badge(103,1,15,'A',sun)
+caption(151,3,'JETZT',white)
+line([(216,2),(212,12)],'8ea4cd',2)
+array('auto_hint',tiles(im))
+# Keep a large zone name and a second line showing which surface to brush.
+surface_labels=[]
+for surface in ('KAUFLÄCHEN','VORDERSEITEN'):
+    for title in ('OBEN VORNE','OBEN LINKS','OBEN RECHTS','UNTEN VORNE','UNTEN LINKS','UNTEN RECHTS'):
+        canvas(240,24)
+        box(0,0,239,23,navy)
+        box(0,23,239,23,sea)
+        box(77,4,78,18,'465986')
+        caption(159,2,title,white)
+        w=width(surface,1)
+        label(159-w//2,14,surface,aqua,1)
+        for side in (-1,1):
+            line([(159+side*(w//2+6),17),(159+side*(w//2+18),17)],sea)
+        surface_labels.extend(tiles(im))
+array('surface_labels',surface_labels)
 edit_titles=[]
 for txt in ('FEST','WACKELT','LÜCKE'):
     canvas(240,24)

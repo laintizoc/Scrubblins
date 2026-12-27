@@ -18,14 +18,20 @@ static void run(int frames,int keys) {
 static void capture(void) {
     if(recording) fwrite(fb,sizeof(fb),1,recording);
 }
+static int surface;
 static int header(void) {
-    for(int n=0;n<9;n++){
-        const unsigned char *data=headers+5760*n;
+    surface=-1;
+    for(int n=0;n<21;n++){
+        const unsigned char *data=n<9?headers+5760*n:surface_labels+5760*(n-9);
         int i=0;
         // Only sample tiles in the text area, excluding the clock.
         for(i=2000;i<3800;i+=7)
             if(gba->busRead8(gba,0x06000000+i)!=data[i]) break;
-        if(i>=3800) return n;
+        if(i>=3800) {
+            if(n<9) return n;
+            surface=(n-9)/6;
+            return 1+(n-9)%6;
+        }
     }
     return -1;
 }
@@ -176,6 +182,54 @@ static void menu(int zone,unsigned clean,int duration) {
     assert(count(POINTER,POINTER+8)==1 && !count(BRUSH,HANDLE));
     assert(clock_seconds()==duration);
 }
+static void check_automatic(int random_order) {
+    const int order[]={1,0,2,4,3,5};
+    run(60,0);
+    run(6,4); run(24,0); // SELECT
+    run(6,64); run(24,0); // wrap to Zonen
+    run(6,16); run(18,0);
+    if(random_order) {run(6,16); run(18,0);}
+    run(6,8); run(24,0);
+    run(6,8); run(24,0);
+    run(6,8); run(12,0);
+    unsigned clean=0;
+    for(int z=0;z<6;z++) {
+        int area=header()-1;
+        assert(area>=0 && area<6 && !(clean&(1u<<area)));
+        if(!random_order) assert(area==order[z]);
+        menu(area,clean,25);
+        int wait=0,brushing=0;
+        while(!count(BRUSH,HANDLE)) {
+            assert(header()==area+1 && surface==-1 && wait<185);
+            run(1,wait<5?16:0);
+            wait++;
+        }
+        assert(z?wait==180:wait>=160 && wait<170);
+        while(count(BRUSH,HANDLE)) {
+            if(brushing%20==0) {
+                assert(header()==area+1);
+                int pose=(area%3==0 || brushing>500)?4:0;
+                if(abs(brushing-500)>30) {
+                    assert(surface==(pose==4));
+                    for(int i=0;i<3072;i+=41)
+                        assert(gba->busRead8(gba,0x06010000+32*BRUSH+i)==brushes[pose*3072+i]);
+                }
+            }
+            run(1,0);
+            assert(++brushing<1500);
+        }
+        assert(brushing==1494);
+        clean|=1u<<area;
+        printf("Auto area %d, preview %d, brushing %d frames.\n",area,wait,brushing);
+    }
+    assert(header()==8 && count(STAR,CONFETTI)==6 && clock_seconds()==0);
+    check_highlight(-1,63);
+    // Settings persist for a second game. A skips the preview.
+    run(6,8);run(20,0);run(6,8);run(20,0);
+    assert(!count(BRUSH,HANDLE));
+    run(6,1);
+    assert(count(BRUSH,HANDLE)==1 && clock_seconds()==25);
+}
 int main(int argc,char **argv){
     assert(argc>=2);
     struct mStandardLogger logger;
@@ -198,6 +252,13 @@ int main(int argc,char **argv){
     int level=argc>3?atoi(argv[3]):5;
     int strength=(level/2)*2;
     int seconds=25+strength+(level>=4);
+    if(argc>4 && (!strcmp(argv[4],"ordered") || !strcmp(argv[4],"random"))) {
+        check_automatic(!strcmp(argv[4],"random"));
+        fclose(recording);
+        gba->deinit(gba);mLogFilterDeinit(&filter);
+        puts("Passed automatic.");
+        return 0;
+    }
     int custom=argc>4;
 
     run(60,0);
@@ -272,6 +333,9 @@ int main(int argc,char **argv){
                 angles|=1<<visible_pose(area==0?1:14);
             if(coverage==15) {passes++;coverage=0;}
             assert(header()==area+1);
+            assert(surface>=0);
+            if(area%3==0 || f>seconds*21) assert(surface==1);
+            else if(f<seconds*19) assert(surface==0);
             if(f%10==0) {
                 resident_count(clean,area,&moods);
                 barriers+=count(FENCE,GUIDE);

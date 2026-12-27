@@ -1,10 +1,9 @@
-# Zahnputzzeit 10
+# Zahnputzzeit 11
 
-Öffne **Zahnputzzeit-10.gba** in einem Game-Boy-Advance-Emulator wie mGBA.
+Öffne **Zahnputzzeit-11.gba** in einem Game-Boy-Advance-Emulator wie mGBA.
 Ein blauer Bogen mit zwei Punkten und ein Pfeil markieren den gewählten
-Bereich. Die Zahnfarbe bleibt sichtbar. Sobald du mit **A** bestätigst,
-beginnt die Gruppe ungeputzt. Jeder Zahn wird beim Überstreichen der Mitte
-um eine von zwölf Stufen heller. Die Zahnmännchen werden mit jedem Treffer
+Bereich. Die Zahnfarbe bleibt sichtbar. Jedes Mal, wenn die Bürste
+über die Zahnmitte fährt, wird der Zahn um eine von zwölf Stufen heller. Die Zahnmännchen werden mit jedem Treffer
 blasser. Augen und Konturen bleiben dunkel. Fertige Bereiche bleiben weiß.
 
 Bei 100 % Geschwindigkeit entspricht die Putzzeit der tatsächlichen Zeit.
@@ -17,24 +16,41 @@ Im Schnellvorlauf läuft auch der Countdown schneller.
 2. Drücke **A**. Wie viel hast du heute genascht? Wähle nichts, wenig oder
    viel. Oben siehst du die gesamte Putzzeit, unten die Zahl der Figuren.
    Drücke **A**, um zur Bereichswahl zu kommen.
-3. Das **Steuerkreuz** bewegt den blauen Pfeil. Hoch und runter wechseln
-   zwischen Ober- und Unterkiefer. Links und rechts wechseln zwischen
+3. Im Modus **Selber wählen** bewegst du den Pfeil mit dem **Steuerkreuz**.
+   Hoch und runter wechseln zwischen Ober- und Unterkiefer. Links und rechts wechseln zwischen
    den Seiten und der Mitte. Wie im Spiegel ist deine linke Seite links.
    Vor dem ersten Putzen kommst du mit **B** zurück ins Startmenü.
-4. Drücke **A**, um den gewählten Bereich zu putzen. **START** pausiert den
-   Countdown und setzt ihn wieder fort.
-5. Für jeden geputzten Bereich bekommst du einen Stern. Wähle den nächsten
-   Bereich und drücke wieder **A**. Beim Auswählen bleibt die Uhr stehen.
+4. Bestätige mit **A** oder lass die Automatik starten. Oben steht,
+   wo du gerade putzt. **START** pausiert den laufenden Putzvorgang
+   und setzt ihn wieder fort.
+5. Für jeden geputzten Bereich bekommst du einen Stern. Danach wählst du
+   selbst den nächsten Bereich oder die Automatik macht weiter.
+   Beim Auswählen bleibt die Putzuhr stehen.
    Wenn du fertig bist, kannst du mit **START** eine neue Runde beginnen.
 
 ## Einstellungen mit SELECT
 
 Drücke **SELECT** auf dem Titelbild oder im Startmenü. Wechsle mit **hoch
-und runter** zwischen den drei Zeiten und dem Wackelzahnmodus. Mit **links
-und rechts** änderst du die Sekunden einzeln. Halte die Taste für größere
+und runter** zwischen den drei Zeiten, dem Wackelzahnmodus und **Zonen**.
+Mit **links und rechts** änderst du die Sekunden einzeln. Halte die Taste für größere
 Änderungen gedrückt. **START** oder **SELECT** kehrt direkt zum Startmenü
 oder Titelbild zurück. Die Einstellungen gelten sofort und bleiben für
 weitere Runden erhalten, bis das Spiel neu gestartet wird. Kein Spielstand.
+
+### Zonen
+
+Mit **links**, **rechts** oder **A** stellst du die Reihenfolge ein.
+
+- **Selber wählen** ist die Voreinstellung. Wähle jeden Bereich selbst
+  mit dem Steuerkreuz und bestätige mit **A**.
+- **Links nach rechts** führt dich oben von links über die Schneidezähne
+  nach rechts. Unten geht es wieder links los.
+- **Zufällig** wählt jedes Mal einen der übrigen Bereiche aus.
+
+In beiden automatischen Modi zeigt der blaue Bogen den nächsten Bereich
+drei Sekunden lang an. Mit **A** kannst du sofort losputzen. Diese Vorschau
+kommt zur reinen Putzzeit hinzu. Schon geputzte Bereiche und Bereiche
+ohne Zähne lässt die Automatik aus.
 
 ### Putzzeit je Bereich
 
@@ -89,12 +105,20 @@ die Zahl der vorhandenen Zähne begrenzt.
 - Grün kann bei der Bereichswahl schnell über die Grenze zum Nachbarzahn
   fliehen, wenn dieser frei und ungeputzt ist. Auch ein leerer Bereich
   mit vorhandenen Zähnen bekommt seine volle Putzzeit.
-- Lila schläft, Orange bohrt gelegentlich Löcher und Rosa provoziert
+- Lila schläft etwa zwölf Sekunden am Stück und wacht bei der Auswahl
+  des eigenen Bereichs auf. Im Schlaf bleibt Lila am Platz.
+  Größere Aktionen wie Klettern und Springen dauern jetzt etwa anderthalbmal
+  so lange. Sie können nach vier Sekunden und danach frühestens alle zehn
+  Sekunden beginnen, sofern noch genug Zeit im Bereich bleibt.
+- Orange bohrt gelegentlich Löcher und Rosa provoziert
   die Bürste. Mit 15 % Wahrscheinlichkeit trägt ein Zahnmännchen die
   Königskrone. Beim Klettern oder Abseilen bleiben die Figuren am Ziel.
   Vor sauberen Bereichen drehen sie sich angewidert um.
-- Die Bürste fährt zwölfmal durch jeden Bereich. Bei besetzten Zähnen
-  schrubbt sie zusätzlich hin und her. Vor einer Zahnlücke hebt sie in
+- Bei den Schneidezähnen putzt die Bürste zwölfmal die Vorderseiten.
+  Links und rechts putzt sie zuerst viermal die Kauflächen. Dann dreht
+  sich der Bürstenkopf und putzt achtmal die Vorderseiten mit einer
+  kleinen Auf- und Abbewegung. Die Anzeige oben wechselt passend dazu.
+  Bei besetzten Zähnen schrubbt sie zusätzlich hin und her. Vor einer Zahnlücke hebt sie in
   einem Bogen ab. Auch über mehrere Lücken hinweg bleibt sie angehoben
   und setzt erst am nächsten Zahn wieder auf.
 - Auf Wackelzähnen macht die Bürste kleinere, sanftere Bewegungen.
@@ -131,8 +155,9 @@ Der Test prüft die Bürste für alle 480 spielbaren Kombinationen aus
 Bereich und Zahnzuständen. Der zusätzliche Emulatortest mit Zahnplan
 prüft die Kippbewegung beider Kiefer und das Abheben über der Lücke.
 Mit den Entwicklungsdateien von libmgba 0.10.5 startet `make check`
-je einen Durchlauf mit Standardwerten und mit eigenem Zahnplan. Dabei prüft der
-Test auch die Helligkeitsstufen pro Zahn und die Farbstufen der Figuren.
+vier vollständige Runden mit manueller Auswahl, eigenem Zahnplan und den
+beiden Automatikmodi. Der Test prüft auch den Wechsel der Bürstengrafiken,
+die Helligkeitsstufen pro Zahn und die Farbstufen der Figuren.
 Für alle sechs Kombinationen
 und einen zusätzlichen Durchlauf mit eigenen Zeiten und Zahnplan nach
 `make check` unter Linux ausführen

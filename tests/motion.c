@@ -150,6 +150,10 @@ static void check_soft_brushing(void) {
         for(unsigned t=0;t<duration;t+=FRAME) {
             unsigned phase=sweep_phase(a,t);
             assert(phase>=old && phase<12*PASS);
+            int brush_angle=face_angle(a,phase);
+            assert(brush_angle>=0 && brush_angle<=4);
+            if(a%3==0 || phase>=4*PASS+480) assert(brush_angle==4);
+            else if(phase<=4*PASS-480) assert(brush_angle==0);
             old=phase;
             int pos=path_position(phase),i=base+pos/1024,u=pos%1024;
             int down=a<3?1:-1;
@@ -173,7 +177,7 @@ static void check_soft_brushing(void) {
                     assert(abs(x-positions[2*i])<=2);
                     assert(x-positions[2*i]==angle);
                 }
-            } else assert(!angle && used==6);
+            } else assert(!angle && used==5);
         }
         assert(sweep_phase(a,duration)==12*PASS);
         for(int k=0;k<4;k++) if(dental[base+k]==LOOSE) {
@@ -255,11 +259,45 @@ static void check_builders_and_meals(void) {
     puts("Builder borders, two barriers, snack routes, bite and clean exclusions passed.");
 }
 
+static void check_modes_and_sleep(void) {
+    reset_game();
+    assert(zone_mode==MANUAL && next_area(-1,0)==0);
+    int order[]={1,0,2,4,3,5};
+    for(zone_mode=MANUAL;zone_mode<MODES;zone_mode++) {
+        for(int mask=0;mask<=ALL;mask++) {
+            int clean=mask,current=-1;
+            while(clean!=ALL) {
+                int a=next_area(current,clean);
+                assert(a>=0 && a<6 && !(clean&(1<<a)));
+                if(zone_mode==ORDERED) {
+                    int k=0;
+                    while(clean&(1<<order[k])) k++;
+                    assert(a==order[k]);
+                }
+                current=a;
+                clean|=1<<a;
+            }
+            assert(next_area(current,clean)==-1);
+        }
+    }
+    reset_game();
+    memset(kind,0,24);
+    kind[0]=2;
+    for(anim_clock=0;anim_clock<660;anim_clock++) {
+        assert(asleep(0)==(anim_clock>=300));
+        if(asleep(0)) {
+            start_event(1,0,0);
+            assert(!action.type);
+        }
+    }
+    reset_game();
+}
 int main(void) {
+    check_modes_and_sleep();
     check_builders_and_meals();
     check_soft_brushing();
     check_specials();
-    unsigned triggers[]={125,470,840,1210};
+    unsigned triggers[]={160,560};
     for(int trial=0;trial<1200;trial++) {
         night=trial%2;
         snacks=(trial/2)%3;
@@ -270,7 +308,7 @@ int main(void) {
             while(clean&(1<<area)) area=(area+1)%6;
             reset_props();
             if(trial<24) check_brush(area);
-            for(int j=0;j<4;j++) check_event(area,clean,triggers[j]);
+            for(int j=0;j<2;j++) check_event(area,clean,triggers[j]);
             clean|=1u<<area;
         }
     }
