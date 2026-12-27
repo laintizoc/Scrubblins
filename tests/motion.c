@@ -8,7 +8,7 @@
 
 static Object find_tile(int first,int end) {
     for(unsigned n=0;n<used;n++)
-        if(oam[n].tile>=first && oam[n].tile<end) return oam[n];
+        if((oam[n].tile&1023)>=first && (oam[n].tile&1023)<end) return oam[n];
     assert(0);
     return oam[0];
 }

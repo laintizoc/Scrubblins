@@ -1,6 +1,18 @@
-# Zahnputzzeit 8
+# Zahnputzzeit 9
 
-Öffne **Zahnputzzeit-8.gba** in einem Game-Boy-Advance-Emulator wie mGBA.
+Öffne eine der beiden Dateien in einem Game-Boy-Advance-Emulator wie mGBA.
+
+- **Zahnputzzeit-9-Bogen.gba** markiert die gewählte Gruppe mit einem
+  blauen Bogen und zwei Punkten. Die Zahnfarbe bleibt sichtbar.
+- **Zahnputzzeit-9-Blinken.gba** lässt die gewählte Gruppe etwa alle
+  0,6 Sekunden zwischen ungeputzt und sauber wechseln. Der blaue Pfeil
+  bleibt dabei sichtbar.
+
+Beide Markierungen dienen nur der Auswahl. Sobald du mit **A** bestätigst,
+beginnt die Gruppe ungeputzt. Jeder Zahn wird beim Überstreichen der Mitte
+um eine von zwölf Stufen heller. Die Zahnmännchen werden mit jedem Treffer
+blasser. Augen und Konturen bleiben dunkel. Fertige Bereiche bleiben weiß.
+
 Bei 100 % Geschwindigkeit entspricht die Putzzeit der tatsächlichen Zeit.
 Im Schnellvorlauf läuft auch der Countdown schneller.
 
@@ -15,7 +27,7 @@ Im Schnellvorlauf läuft auch der Countdown schneller.
    zwischen Ober- und Unterkiefer. Links und rechts wechseln zwischen
    den Seiten und der Mitte. Wie im Spiegel ist deine linke Seite links.
    Vor dem ersten Putzen kommst du mit **B** zurück ins Startmenü.
-4. Drücke **A**, um den blauen Bereich zu putzen. **START** pausiert den
+4. Drücke **A**, um den gewählten Bereich zu putzen. **START** pausiert den
    Countdown und setzt ihn wieder fort.
 5. Für jeden geputzten Bereich bekommst du einen Stern. Wähle den nächsten
    Bereich und drücke wieder **A**. Beim Auswählen bleibt die Uhr stehen.
@@ -96,7 +108,8 @@ python3 -m pip install ziglang==0.13.0 Pillow
 make ZIG="python3 -m ziglang"
 ```
 
-Der Build erzeugt `Zahnputzzeit.gba`. Die Datei `game.c` steuert Spiel,
+Der Build erzeugt `Zahnputzzeit.gba` mit Bogen und `Zahnputzzeit-Blinken.gba`
+mit blinkender Auswahl. Die Datei `game.c` steuert Spiel,
 Animationen und Timer. `art.py` zeichnet die Grafiken und erzeugt Paletten,
 Hintergrundkacheln und Sprites. `startup.s`, `gba.ld` und `header.py` bilden
 Startcode, Speicherlayout und ROM-Header. Der Build braucht keine
@@ -110,7 +123,9 @@ Der Test prüft die Bürste für alle 480 spielbaren Kombinationen aus
 Bereich und Zahnzuständen. Der zusätzliche Emulatortest mit Zahnplan
 prüft die Kippbewegung beider Kiefer und das Abheben über der Lücke.
 Mit den Entwicklungsdateien von libmgba 0.10.5 startet `make check`
-einen vollständigen Durchlauf im Emulator. Für alle sechs Kombinationen
+je einen vollständigen Durchlauf pro Auswahlvariante. Dabei prüft der
+Test auch die Helligkeitsstufen pro Zahn und die Farbstufen der Figuren.
+Für alle sechs Kombinationen
 und einen zusätzlichen Durchlauf mit eigenen Zeiten und Zahnplan nach
 `make check` unter Linux ausführen
 

@@ -40,18 +40,60 @@ static int count(int first,int end) {
     return result;
 }
 // Verify actual BG tiles and palette on each tooth, independent of the path.
+static int blink_mode;
+static int tooth_stage(int j) {
+    for(int stage=0;stage<=12;stage++) {
+        int ok=1;
+        for(int k=0;k<6;k++)
+            if(gba->busRead16(gba,0x05000000+2*(1+j*6+k))!=shades[stage*6+k]) {
+                ok=0;break;
+            }
+        if(ok) return stage;
+    }
+    assert(0 && "Unknown enamel palette");
+    return -1;
+}
 static void check_highlight(int active,unsigned clean) {
+    int selected=-1;
     for(int j=0;j<24;j++) {
         int x=positions[2*j], y=positions[2*j+1];
         int zone=(y<80?0:3)+(x<78?1:x>161?2:0);
         assert(zone==j/4);
         int pixel=(y/8*30+x/8)*64+(y%8)*8+x%8;
         int idx=gba->busRead8(gba,0x06000000+pixel);
-        if(j==missing) {assert(idx>36);continue;}
-        assert(idx>=1 && (idx-1)/6==zone);
-        int bank=(clean&(1u<<zone))?12:zone==active?6:0;
-        assert(gba->busRead16(gba,0x05000000+2*idx)==colors[bank+(idx-1)%6]);
+        if(j==missing) {assert(idx>144 && tooth_stage(j)==0);continue;}
+        assert(idx>=1 && (idx-1)/6==j);
+        int stage=tooth_stage(j);
+        if(active==zone && blink_mode) {
+            assert(stage==0 || stage==12);
+            if(selected!=-1) assert(selected==stage);
+            selected=stage;
+        } else assert(stage==((clean&(1u<<zone))?12:0));
     }
+    assert(count(DOT,DOT+2)==((active>=0 && !blink_mode)?2:0));
+}
+static int fade_mask;
+static void check_resident_palette(int sprite,int tile,int area) {
+    int bank=gba->busRead16(gba,0x07000004+8*sprite)>>12;
+    int id=(tile-BUGS)/48;
+    assert(!(gba->busRead16(gba,0x07000000+8*sprite)&0x2000));
+    if(bank<5) {assert(bank==id);return;}
+    assert(bank<9 && area>=0);
+    int slot=area*4+bank-5;
+    int stage=tooth_stage(slot);
+    for(int n=0;n<12;n++) {
+        int ok=1;
+        for(int k=0;k<16;k++)
+            if(gba->busRead16(gba,0x05000200+32*bank+2*k)!=fades[192*id+16*n+k]) {
+                ok=0;break;
+            }
+        if(ok) {
+            assert(n>=stage);
+            fade_mask|=1<<n;
+            return;
+        }
+    }
+    assert(0 && "Unknown resident palette");
 }
 // Match the actual crown in video memory to a complete tilt pose.
 static int visible_pose(int i) {
@@ -107,6 +149,7 @@ static int resident_count(int clean,int active,int *moods) {
         if(y&0x200) continue;
         int t=gba->busRead16(gba,o+4)&1023;
         if(!((t>=BUGS && t<SHINE) || (t>=REACT && t<CROWN) || (t>=SWAY && t<TICKS) || (t>=YUCK && t<BAH))) continue;
+        if(t>=BUGS && t<SHINE) check_resident_palette(k,t,active);
         total++;
         int x=(gba->busRead16(gba,o+2)&511)+7;
         y=(y&255)+12;
@@ -160,6 +203,7 @@ int main(int argc,char **argv){
     int strength=(level/2)*2;
     int seconds=25+strength+(level>=4);
     int custom=argc>4;
+    blink_mode=strstr(argv[1],"Blink")!=NULL;
     run(60,0);
     show(45,0);
     assert(header()==0 && clock_seconds()==150 && count(HOLE,BUGS)==0);
@@ -209,6 +253,7 @@ int main(int argc,char **argv){
         assert(count(STAR,CONFETTI)==1);
         int start=0,done=0,extra=0,coverage=0,passes=0,moods=0;
         int angles=0;
+        int previous[4]={0};
         for(int f=1;f<=seconds*60+40;f++) {
             run(1,f<=12 || f>=seconds*60-45?1:f==108?32:0);
             if(f%3==0) capture();
@@ -219,6 +264,13 @@ int main(int argc,char **argv){
             }
             if(!start) start=f;
             coverage|=check_brush(area);
+            if(f%4==0) {
+                for(int j=0;j<4;j++) {
+                    int stage=tooth_stage(4*area+j);
+                    assert(stage==previous[j] || stage==previous[j]+1);
+                    previous[j]=stage;
+                }
+            }
             if(custom && (area==0 || area==3) && f%4==0)
                 angles|=1<<visible_pose(area==0?1:14);
             if(coverage==15) {passes++;coverage=0;}
@@ -257,6 +309,7 @@ int main(int argc,char **argv){
             printf("Rendered crown poses: %x\n",angles);
             assert(angles==0x7c);
         }
+        for(int j=0;j<4;j++) assert(previous[j]==(area*4+j==missing?0:12));
         clean|=1u<<area;
         show(15,1);
         show(30,0);
@@ -267,6 +320,8 @@ int main(int argc,char **argv){
         }
     }
     printf("Drill %d, holes %d, ladders %d, ropes %d, refusals %d\n",drills,holes,climbs,ropes,refusals);
+    printf("Resident fade mask: %x\n",fade_mask);
+    assert(fade_mask==0xfff);
     assert(header()==8 && count(STAR,CONFETTI)==6 && !resident_count(63,-1,NULL));
     check_highlight(-1,63);
     assert(clock_seconds()==0);

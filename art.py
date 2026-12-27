@@ -14,15 +14,14 @@ def tiles(im):
     return b''.join(im.crop((x,y,x+8,y+8)).tobytes()
         for y in range(0,im.height,8) for x in range(0,im.width,8))
 
-# Reserve independent palette banks for the six groups of teeth and meter.
-enamel = '594467 97777e cba787 eecfa6 ffebc8 fff9e1'.split()
-lit = '15377b 2559be 448bf7 70beff 99deff e0fcff'.split()
+# Six shades per tooth. Indices 145..147 belong to the progress bars.
+enamel = '594467 97777e cba787 eecba0 ffe5aa fff9e1'.split()
 clean = '22769d 5ebecf 99eceb dfffff ffffff ffffff'.split()
-pal = ['000000']+enamel*6+['39426a']*96
+pal = ['000000']+enamel*24+['39426a','43ecce','79dfff']
 def col(c):
     if isinstance(c,int): return c
-    if c not in pal[133:]: pal.append(c)
-    return pal.index(c,133)
+    if c not in pal[148:]: pal.append(c)
+    return pal.index(c,148)
 
 def rgb(c):
     r,g,b=bytes.fromhex(c)
@@ -134,11 +133,11 @@ zones = (
     [(n,0) for n in range(2,6)],
     [(n,1) for n in range(2,6)],
 )
-zone_of = {key:z for z,group in enumerate(zones) for key in group}
-assert len(zone_of)==12
+slot = {key:4*z+k for z,group in enumerate(zones) for k,key in enumerate(group)}
+assert len(slot)==12
 def tooth(n,side,lower,pose=0):
     left,right,top,bottom=teeth[n]
-    c=1+(lower*3+zone_of[n,side])*6
+    c=1+(lower*12+slot[n,side])*6
     w=right-left
     h=bottom-top
     # Draw each tooth in a fixed strip. Tilt only the crown around its root.
@@ -204,7 +203,7 @@ for i in range(6):
     box(x,146,x+33,154,'6975a0',3)
     for k in range(32):
         trim=1 if k in (0,31) else 0
-        box(x+k+1,147+trim,x+k+1,153-trim,37+i*16+k//2)
+        box(x+k+1,147+trim,x+k+1,153-trim,145)
 bg=im.copy()
 path=[(lower,n,side) for lower in range(2) for group in zones for n,side in group]
 array('positions',[v for key in path for v in coords[key]])
@@ -278,7 +277,13 @@ for title in ['ZAHNPUTZZEIT','OBEN VORNE','OBEN LINKS','OBEN RECHTS',
             glint(i,11,4,sun)
     headers.extend(tiles(im))
 array('headers',headers)
-array('colors',[rgb(c) for c in enamel+lit+clean+['39426a','43ecce','79dfff']],2)
+shades=[]
+for step in range(13):
+    for before,after in zip(enamel,clean):
+        a,b=bytes.fromhex(before),bytes.fromhex(after)
+        shades.append(rgb(bytes(round(x+(y-x)*step/12) for x,y in zip(a,b)).hex()))
+assert len(set(tuple(shades[i:i+6]) for i in range(0,78,6)))==13
+array('shades',shades,2)
 sprites=bytearray()
 sprite_offsets={}
 def save(name=None):
@@ -891,6 +896,47 @@ caption(61,3,'ÄNDERN',white)
 badge(121,1,14,'B')
 caption(180,3,'ZURÜCK',white)
 array('edit_hint',tiles(im))
+
+# The main residents use 4-bit colour. Five original palettes and four
+# independent working palettes fit below the 8-bit art in object RAM.
+def pale(hexcode,step):
+    if hexcode in ('000000',ink,white): return rgb(hexcode)
+    channels=bytes.fromhex(hexcode)
+    grey=round(sum(channels)/3*0.25+255*0.75)
+    return rgb(bytes(round(v+(grey-v)*step/12) for v in channels).hex())
+fades=[]
+for role in range(5):
+    base_offset=sprite_offsets['BUGS']+role*6*256
+    cols=[0]+sorted(set(sprites[base_offset:base_offset+6*256])-{0})
+    assert len(cols)<=16
+    for level in range(12):
+        fades.extend([pale(pal[i],level) for i in cols]+[0]*(16-len(cols)))
+    for pose in range(6):
+        start=base_offset+pose*256
+        indices=[cols.index(c) for c in sprites[start:start+256]]
+        packed=bytes(indices[i]+16*indices[i+1] for i in range(0,256,2))
+        sprites[start:start+256]=packed+bytes(128)
+array('fades',fades,2)
+obj=[rgb(c) for c in pal]
+for role in range(5):
+    obj[role*16:role*16+16]=fades[role*192:role*192+16]
+array('objects',obj,2)
+
+# A narrow curved guide follows the biting edge. The GBA mirrors its
+# short segments to fit either jaw and both sides of the arch.
+for slope in range(4):
+    canvas(8,8)
+    for x in range(8):
+        y=(x*slope+4)//8
+        for dy,c in enumerate([navy,'448bf7','b2ffff','448bf7',navy]):
+            p(x,y+dy,c)
+    save('GUIDE' if not slope else None)
+canvas(8,8)
+box(0,0,7,7,navy,3)
+box(1,1,6,6,'448bf7',2)
+box(2,2,5,5,'79dfff',1)
+box(2,2,4,3,white,1)
+save('DOT')
 
 # Twilight palette for the sky, independent of the enamel and the characters.
 twilight={'54e5e9':'56458c','60e9ec':'655599','96f9ff':'9a9ee6','48d9ec':'8274ca',

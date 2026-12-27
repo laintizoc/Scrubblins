@@ -1,5 +1,8 @@
-/* Zahnputzzeit. GBA mode 0, one tiled background and 8-bit sprites. */
+/* Zahnputzzeit. GBA mode 0, one tiled background and mixed 4/8-bit sprites. */
 #include "build/art.h"
+#ifndef BLINK
+#define BLINK 0
+#endif
 
 typedef unsigned short u16;
 typedef unsigned int u32;
@@ -240,7 +243,7 @@ static void init(void) {
     copy(background,0x06000000,sizeof(background));
     copy(sprites,0x06010000,sizeof(sprites));
     copy(palette,0x05000000,sizeof(palette));
-    copy(palette,0x05000200,sizeof(palette));
+    copy(objects,0x05000200,sizeof(objects));
     volatile u16 *map=(volatile u16*)0x0600f800;
     for(int y=0;y<20;y++)
         for(int x=0;x<30;x++) map[y*32+x]=y*30+x;
@@ -261,6 +264,10 @@ static void put(int tile,int x,int y,int size,int flip) {
     obj->y=(y&255)|0x2000|((size>>2)<<14);
     obj->x=(x&511)|(size<<14)|flip;
     obj->tile=tile;
+    if(tile>=BUGS && tile<SHINE) {
+        obj->y&=~0x2000;
+        obj->tile|=((tile-BUGS)/48)<<12;
+    }
 }
 static void sprite(int tile,int x,int y) {put(tile,x-7,y-7,S16,0);}
 static int tri(unsigned frame,int scale) {
@@ -558,7 +565,63 @@ static void actor(int i,int state,int selected,unsigned frame,int hits,unsigned 
     }
     int tile=special?special:BUGS+8*(6*(id-1)+pose);
     put(tile,x-7,y-12+bob,S16,flip);
+    if(selected && (state==RUN || state==PAUSE))
+        oam[used-1].tile=tile|((5+i%4)<<12);
     if(gear) equipment(gear,i,action.age);
+}
+// One count per pass at the centre of each tooth, in either direction.
+// Both the enamel and the resident use this same contact event.
+static unsigned contacts(int i,unsigned phase) {
+    int centre=512+(i%4)*1024;
+    int pos=path_position(phase);
+    unsigned count=phase/PASS;
+    return count+((count&1)?pos<=centre:pos>=centre);
+}
+static unsigned enamel_stage(int i,int state,int area,unsigned clean,unsigned phase,unsigned frame) {
+    if(dental[i]==GAP) return 0;
+    if(clean&(1u<<(i/4))) return PASSES;
+    if(i/4!=area) return 0;
+    if(state==CHOOSE && BLINK) return (frame/36)%2?PASSES:0;
+    if(state==RUN || state==PAUSE) return contacts(i,phase);
+    return 0;
+}
+static void set_colours(int state,int area,unsigned clean,unsigned phase,unsigned frame) {
+    for(int i=0;i<24;i++) {
+        unsigned n=enamel_stage(i,state,area,clean,phase,frame);
+        for(int k=0;k<6;k++) BG[1+i*6+k]=shades[n*6+k];
+        if((state==RUN || state==PAUSE) && area==i/4 && kind[i] && n<resistance[i]){
+            unsigned fade=n*11/(resistance[i]-1);
+            const u16 *bank=fades+((kind[i]-1)*12+fade)*16;
+            copy(bank,0x05000200+(5+i%4)*32,32);
+        }
+    }
+}
+// Pixel pairs in the progress bars now use just three colours, leaving
+// room for all 24 independent enamel palettes.
+static void meters(int state,int area,unsigned clean,unsigned steps) {
+    static int previous[6],visible;
+    if(state!=RUN && state!=PAUSE && state!=DONE) {visible=0;return;}
+    volatile u16 *tiles=(volatile u16*)0x06000000;
+    for(int a=0;a<6;a++) {
+        int done=(clean&(1u<<a)) && teeth_left(a);
+        int level=done?17:a==area?(int)steps:0;
+        if(visible && level==previous[a]) continue;
+        previous[a]=level;
+        for(int pair=0;pair<16;pair++) {
+            int x=8+38*a+2*pair;
+            int color=done?146:pair<level?147:145;
+            for(int y=147;y<=153;y++) {
+                int offset=(y/8*30+x/8)*32+y%8*4+x%8/2;
+                int left=color,right=color;
+                if(y==147 || y==153) {
+                    if(pair==0) left=background[offset*2];
+                    if(pair==15) right=background[offset*2+1];
+                }
+                tiles[offset]=left|(right<<8);
+            }
+        }
+    }
+    visible=1;
 }
 static void residents(int area,unsigned clean,int state,unsigned frame,unsigned ticks,unsigned phase) {
     for(int i=0;i<24;i++) {
@@ -574,9 +637,7 @@ static void residents(int area,unsigned clean,int state,unsigned frame,unsigned 
         unsigned hits=0;
         if(selected && (state==RUN || state==PAUSE)) {
             int centre=512+(i%4)*1024;
-            int pos=path_position(phase);
-            hits=phase/PASS;
-            hits+=(hits&1)?pos<=centre:pos>=centre;
+            hits=contacts(i,phase);
             if(hits>=resistance[i]){
                 unsigned burst=phase-(resistance[i]*PASS-1-centre);
                 if(burst<960) {
@@ -687,12 +748,37 @@ static int move_cursor(int area,unsigned clean,unsigned key) {
     }
     return area;
 }
+// Place the guide just inside the mouth. The arrow remains in both variants.
+static void guide(int area) {
+    static const unsigned char front[]={69,69,70,70,71,71,70,70,69,69,69};
+    static const unsigned char side[]={70,70,71,72,73,74,76,78};
+    int lower=area>=3,zone=area%3;
+    int left=zone==1,n=zone?7:10;
+    const unsigned char *curve=zone?side:front;
+    for(int j=0;j<n;j++) {
+        int x=(zone?163:80)+8*j;
+        int y=curve[j],delta=curve[j+1]-y;
+        int reverse=delta<0;
+        if(reverse) {y+=delta;delta=-delta;}
+        if(left) x=240-x-8;
+        if(lower) y=165-y-8;
+        put(GUIDE+2*delta,x,y,S8,(left!=reverse?FLIPX:0)|(lower?FLIPY:0));
+    }
+    for(int j=0;j<=n;j+=n) {
+        int x=(zone?163:80)+8*j,y=curve[j]+2;
+        if(left) x=239-x;
+        if(lower) y=164-y;
+        put(DOT,x-4,y-4,S8,0);
+    }
+}
 static void selector(int area,unsigned clean,unsigned frame) {
     static const int cx[3]={120,48,191};
     int n=0;
     for(unsigned m=clean&~skipped();m;m>>=1) n+=m&1;
     int bounce=tri(frame>>2,4)/2;
-    put(POINTER,cx[area%3]-7,area<3?70+bounce:74-bounce,S16,area<3?0:FLIPY);
+    int y=BLINK?70:75;
+    put(POINTER,cx[area%3]-7,area<3?y+bounce:149-y-bounce,S16,area<3?0:FLIPY);
+    if(!BLINK) guide(area);
     sprite(STAR,189,151);
     put(NUM+8*n,199,145,S16,0);
     put(NUM+8*n_areas(),221,145,S16,0);
@@ -833,14 +919,8 @@ static void draw(int state,int area,unsigned clean,unsigned ticks,unsigned frame
     vblank();
     copy(oam,0x07000000,sizeof(oam));
     screens(state,area);
-    for(int a=0;a<6;a++) {
-        int finished=clean&(1u<<a);
-        int visible=teeth_left(a)>0;
-        const u16 *bank=colors+(finished?12:a==area && (state==CHOOSE || state==RUN || state==PAUSE)?6:0);
-        for(int k=0;k<6;k++) BG[1+a*6+k]=bank[k];
-        for(unsigned k=0;k<16;k++)
-            BG[37+a*16+k]=colors[18+(!visible?0:finished?1:a==area && k<progress?2:0)];
-    }
+    set_colours(state,area,clean,phase,frame);
+    meters(state,area,clean,progress);
     REG(0)=0x1140;
 }
 static void reset_game(void) {
