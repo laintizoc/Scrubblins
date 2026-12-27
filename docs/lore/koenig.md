@@ -2,7 +2,7 @@
 
 > „Mein erster königlicher Befehl lautet … äh … wer hat die Bürste reingelassen?“
 
-![Königskrone](../sprites/crown.png)
+![Königskrone](../../assets/sprites/crown.png)
 
 Im Mund gibt es genau eine Krone. Wer sie aufsetzt, darf für eine
 Putzrunde bestimmen, was im Königreich besonders wichtig ist.

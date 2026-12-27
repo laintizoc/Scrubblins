@@ -8,7 +8,7 @@ immer blasser. Für jeden fertigen Bereich gibt es einen Stern.
 
 ![Scrubblins im Emulator mit Bereichswahl und Wechsel von der Kaufläche zur Vorderseite](docs/animations/scrubblins-de.gif)
 
-[Spielanleitung](gba/README.md) · [Die Scrubblins](assets/lore/) · [Grafiken](assets/README.md) · [Roadmap](ROADMAP.md)
+[Spielanleitung](gba/README.md) · [Die Scrubblins](docs/lore/) · [Grafiken](assets/README.md) · [Roadmap](ROADMAP.md)
 
 ## Eine Runde spielen
 
@@ -63,7 +63,7 @@ einen 32-Bit-Bildpuffer. Die Vorschau kürzt eine Putzphase ab.
 - [gba/](gba/) enthält den C-Code, den GBA-Startcode, die Build-Werkzeuge und Tests.
 - [assets/](assets/) enthält die Grafikquellen und die exportierten Spritebögen.
 - [localization/](localization/) enthält die deutschen und englischen Spieltexte.
-- [docs/](docs/) enthält die Emulatoraufnahmen.
+- [docs/](docs/) enthält die Emulatoraufnahmen und die [Lore mit animierten Fähigkeiten](docs/lore/).
 - [ROADMAP.md](ROADMAP.md) trennt die fertigen Funktionen von den Vorschlägen für spätere Versionen.
 
 Die Tags `v1` bis `v11` rekonstruieren die früheren Ausgaben von **Zahnputzzeit**

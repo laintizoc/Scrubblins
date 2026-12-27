@@ -15,14 +15,14 @@ rütteln, solange sie die Finger von seinen Warnleuchten lässt.
 
 ## Im Spiel
 
-Orange greift besonders gern zum [Presslufthammer](../sprites/drill.png).
+Orange greift besonders gern zum [Presslufthammer](../../assets/sprites/drill.png).
 Erst beim Bohren entsteht ein Loch. Sitzt er direkt links oder rechts
 neben der aktiven Zone, stellt er an der Grenze eine
-[rot-weiße Absperrung](../sprites/fence.png) auf. Sie bleibt bis zum Ende
+[rot-weiße Absperrung](../../assets/sprites/fence.png) auf. Sie bleibt bis zum Ende
 der Putzzeit für diesen Bereich stehen. Die Bürste kommt trotzdem vorbei.
 
 | Hier wird gebohrt | Baustelle gesichert |
 | :---: | :---: |
 | ![Orange bohrt mit dem Presslufthammer. Nach dem Sprung ist das Loch zu sehen.](gifs/bohren.gif) | ![Orange stellt neben der Bürste eine rot-weiße Schranke auf.](gifs/absperrung.gif) |
 
-[Oranges Posen](../characters/roles/builder.png) · [Alle Scrubblins](README.md)
+[Oranges Posen](../../assets/characters/roles/builder.png) · [Alle Scrubblins](README.md)

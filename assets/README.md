@@ -10,7 +10,6 @@ allein erscheinen deshalb nicht im Spiel und werden beim Export überschrieben.
 
 | Ordner | Inhalt |
 | --- | --- |
-| [lore](lore/) | Geschichten und Persönlichkeiten der sechs Scrubblins und die Rolle des Königs |
 | [characters](characters/) | Einzelne Bewegungsphasen und Reaktionen aller Figuren |
 | [characters/roles](characters/roles/) | Ein Blatt pro Figur, jeweils sechs Bilder pro Zeile |
 | [sprites](sprites/) | Bürste, Zähne, Krümel, Löcher, Werkzeug, Seil, Leiter, Schaum, Symbole und Effekte |
@@ -18,6 +17,9 @@ allein erscheinen deshalb nicht im Spiel und werden beim Export überschrieben.
 | [ui/de](ui/de/) und [ui/en](ui/en/) | Köpfe, Hinweisleisten, Buttons, Einstellungen und Sprechblase |
 | [fonts](fonts/) | Pixelalphabet mit 5 × 7 Punkten in 6 × 8 großen Feldern, Reihenfolge wie in glyphs.json |
 | [palettes](palettes/) | Originalfarben, GBA-Farben für Tag, Abend und Objekte sowie Aufhellungsstufen |
+
+Die [Lore](../docs/lore/) stellt die sechs Scrubblins und die Königskrone vor.
+Dort siehst du die Fähigkeiten der Figuren als animierte GIFs.
 
 ## Bilder lesen
 
@@ -28,12 +30,12 @@ Spritebögen. Die Zeilen der gemeinsamen Figurenbögen folgen dieser Reihenfolge
 
 | Zeile | Datei | Rolle |
 | --- | --- | --- |
-| 1 | [shy](characters/roles/shy.png) | [Angsthase](lore/angsthase.md) |
-| 2 | [sleepy](characters/roles/sleepy.png) | [Schlafmütze](lore/schlafmuetze.md) |
-| 3 | [builder](characters/roles/builder.png) | [Bauarbeiter](lore/bauarbeiter.md) |
-| 4 | [acrobat](characters/roles/acrobat.png) | [Akrobat](lore/akrobat.md) |
-| 5 | [rosa](characters/roles/rosa.png) | [Frechdachs](lore/rosa.md) |
-| 6 | [mampf](characters/roles/mampf.png) | [Mampf](lore/mampf.md) |
+| 1 | [shy](characters/roles/shy.png) | [Angsthase](../docs/lore/angsthase.md) |
+| 2 | [sleepy](characters/roles/sleepy.png) | [Schlafmütze](../docs/lore/schlafmuetze.md) |
+| 3 | [builder](characters/roles/builder.png) | [Bauarbeiter](../docs/lore/bauarbeiter.md) |
+| 4 | [acrobat](characters/roles/acrobat.png) | [Akrobat](../docs/lore/akrobat.md) |
+| 5 | [rosa](characters/roles/rosa.png) | [Frechdachs](../docs/lore/rosa.md) |
+| 6 | [mampf](characters/roles/mampf.png) | [Mampf](../docs/lore/mampf.md) |
 
 In jedem Rollenblatt zeigt die obere Reihe die sechs Grundposen. Unten folgen
 zwei Auswahlreaktionen, zwei Griffposen, Ekel und Seitenansicht. Die Spezialposen

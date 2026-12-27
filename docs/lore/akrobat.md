@@ -16,7 +16,7 @@ hält. Bis jetzt hat er jedes Mal sehr höflich abgelehnt.
 ## Im Spiel
 
 Blau hüpft besonders gern auf freie Nachbarzähne. Sitzt er auf einem
-Wackelzahn, kann er sich dort eine [Schaukel](../sprites/seat.png)
+Wackelzahn, kann er sich dort eine [Schaukel](../../assets/sprites/seat.png)
 bauen. Beim Schwingen kippt der ganze Zahn mit. Oben hängt die Schaukel
 am Zahn, unten baut Blau sich ein kleines Gestell.
 
@@ -34,4 +34,4 @@ Den Trick hat er den anderen Scrubblins auch gezeigt.
 | :---: | :---: |
 | ![Blau hüpft einen Zahn weiter.](gifs/huepfen.gif) | ![Blau springt mit einem Stab über die Zahnlücke.](gifs/stabhochsprung.gif) |
 
-[Blaus Posen](../characters/roles/acrobat.png) · [Alle Scrubblins](README.md)
+[Blaus Posen](../../assets/characters/roles/acrobat.png) · [Alle Scrubblins](README.md)

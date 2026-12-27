@@ -25,4 +25,4 @@ Glitzert er schon, bleibt Grün lieber sitzen.
 | :---: | :---: |
 | ![Grün zittert, sobald der blaue Bogen unter seinem Zahn erscheint.](gifs/zittern.gif) | ![Grün flüchtet mit einem Satz aus dem markierten Bereich.](gifs/flucht.gif) |
 
-[Grüns Posen](../characters/roles/shy.png) · [Alle Scrubblins](README.md)
+[Grüns Posen](../../assets/characters/roles/shy.png) · [Alle Scrubblins](README.md)

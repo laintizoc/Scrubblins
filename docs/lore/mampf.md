@@ -14,9 +14,9 @@ Gäste kommen, sind meistens nur noch seine Backen voll.
 ## Im Spiel
 
 Während du woanders putzt, sucht Mampf einen Weg zu den
-[Essensresten](../sprites/crumb.png). Dafür kann er sogar den Kiefer
+[Essensresten](../../assets/sprites/crumb.png). Dafür kann er sogar den Kiefer
 wechseln. Sitzt er direkt neben einem Krümel, schnappt er ihn sich
-und [kaut mit vollen Backen](../characters/bite.png). Der Krümel ist
+und [kaut mit vollen Backen](../../assets/characters/bite.png). Der Krümel ist
 weg, der Zahn braucht aber immer noch die Bürste.
 
 | Der Nase nach | Ein Keks! |
@@ -31,4 +31,4 @@ längst wieder eingepackt.
 
 ![Mampf klettert vom Unterkiefer zum Oberkiefer und frisst den Brokkoli.](gifs/kieferwechsel.gif)
 
-[Mampfs Posen](../characters/roles/mampf.png) · [Alle Scrubblins](README.md)
+[Mampfs Posen](../../assets/characters/roles/mampf.png) · [Alle Scrubblins](README.md)
