@@ -11,22 +11,33 @@ Schlussbild eine neue Runde beginnen. Alle anderen GBA-Tasten sind ohne Funktion
 ## So läuft die Runde
 
 Die gelben Zähne zeigen dir, wo du gerade dran bist. Folge der Bürste.
-Alle fünf Sekunden verschwindet ein Zahnmännchen im Schaum. Für jeden
-fertigen Bereich gibt es einen Stern.
+In jedem der sechs Bereiche schauen zwei oder drei Zahnmännchen aus
+kleinen Löchern. Die Bürste putzt auch die freien Zähne. Nach 25 Sekunden
+bekommst du einen Stern und der nächste Bereich leuchtet auf.
 
 | Restzeit am Anfang | Bereich |
 | --- | --- |
-| 2:00 | Oben vorne |
-| 1:40 | Oben Mitte |
-| 1:20 | Oben hinten |
-| 1:00 | Unten vorne |
-| 0:40 | Unten Mitte |
-| 0:20 | Unten hinten |
+| 2:30 | Oben vorne |
+| 2:05 | Oben Mitte |
+| 1:40 | Oben hinten |
+| 1:15 | Unten vorne |
+| 0:50 | Unten Mitte |
+| 0:25 | Unten hinten |
 
 Vorne sind die vier mittleren Zähne. In der Mitte kommen links und rechts
 je zwei Zähne daneben dran. Hinten folgen die vier äußeren Backenzähne.
-Nach zwei Minuten gibt es Konfetti und zwei lächelnde Schneidezähne.
+Nach zweieinhalb Minuten gibt es Konfetti und zwei lächelnde Schneidezähne.
+
+Beim Start einer Runde werden die Plätze neu ausgelost. In jedem Bereich
+ändert sich mindestens ein Platz gegenüber der vorherigen Runde. Wenn ein
+Zahn wieder besetzt ist, zieht dort ein anderes Zahnmännchen ein.
+Eine Pause behält die Verteilung bei. Das Spiel speichert keine Daten.
+Nach einem Neustart des Emulators fließt der Zeitpunkt des Tastendrucks
+in die Auslosung ein.
+
 Das Spiel läuft zeitgesteuert und erkennt keine Putzbewegungen.
+Die Löcher verschwinden im Spiel mit den Zahnmännchen. Echte Löcher im
+Zahn lassen sich nicht wegputzen und gehören in die Zahnarztpraxis.
 
 ## Selbst bauen
 
@@ -39,7 +50,7 @@ make ZIG="python3 -m ziglang"
 ```
 
 Die Datei `game.c` steuert die Animation, den Timer und die kurzen Pieptöne.
-Die Konstante `TOOTH` legt die Dauer pro Zahn fest. `art.py` zeichnet die
+Die Konstante `AREA` legt die Dauer pro Bereich fest. `art.py` zeichnet die
 Grafiken und erzeugt die Paletten, Hintergrundkacheln und Sprites.
 `startup.s`, `gba.ld` und `header.py` bilden den Startcode, das Speicherlayout
 und den ROM-Header. Der Build braucht keine Grafikdateien und kein externes BIOS.
@@ -49,4 +60,5 @@ und den ROM-Header. Der Build braucht keine Grafikdateien und kein externes BIOS
 Mit einem C-Compiler und den Entwicklungsdateien von libmgba 0.10.5
 startet `make check` einen vollständigen Durchlauf ohne grafische Oberfläche.
 Der Test prüft START, gehaltene und andere Tasten, Pause, Fortsetzen,
-die sechs Bereichswechsel, Figuren und Sterne sowie einen erneuten Start.
+die sechs Abschnitte, die Verteilung der Figuren und Löcher, die Sterne
+sowie neue Runden und einen Neustart des Emulators.

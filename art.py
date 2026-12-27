@@ -222,7 +222,39 @@ for t in range(5):
     for y in (0,14):box(2,y,13,y,sun)
     save('GLASS' if t==0 else None)
 
-# Little residents, each with a separate silhouette, eyes, feet and expression.
+# Jagged rims and inset shadows. Narrower holes fit the molars.
+for size in range(2):
+    canvas(16,16)
+    pattern = [
+        "     ooooo      ",
+        "   ooaaaaaoo  o ",
+        "  oabbbbbbaooo  ",
+        "  oab####bbao   ",
+        " oab######bao   ",
+        " oab#######bao  ",
+        "  ob#######baoo ",
+        " ooab#####bao  o",
+        "o  oabbbbaao    ",
+        "   oohhhaoo     ",
+        "     oooo       ",
+    ] if not size else [
+        "     ooooo      ",
+        "    oabbaao o   ",
+        "   oab###bao    ",
+        "   ob#####bo    ",
+        "  oob#####bo    ",
+        " o  ob###bao    ",
+        "    oabbbao o   ",
+        "     ohhoo      ",
+        "      oo        ",
+    ]
+    colors={'o':'916658','a':'d38956','b':'67364a','#':'28132f','h':'ffd990'}
+    for y,row in enumerate(pattern):
+        for x,v in enumerate(row):
+            if v!=' ': p(x,y+2+size,colors[v])
+    save('HOLE' if not size else None)
+
+# Little residents, each with a separate silhouette, eyes and expression.
 hues=[('59bb39','a6ef3c','dcff6c'),('8650cf','c481ff','e9baff'),
       ('fa6531','ffac32','ffeb6b'),('048aae','20e2da','92ffef'),
       ('df4384','ff7ead','ffbfd8')]
@@ -230,8 +262,6 @@ for k,(shadow,mid,hi) in enumerate(hues):
     for frame in range(3):
         canvas(16,16)
         step=frame==1
-        for x,y in [(3,13+step),(10,14-step)]:
-            box(x,y-2,x+2,y,ink,1)
         if k==0:
             line([(5,4),(3,1),(2,1)],ink)
             line([(10,4),(12,1),(13,1)],ink)

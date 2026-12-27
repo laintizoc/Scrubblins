@@ -8,10 +8,46 @@ typedef unsigned int u32;
 #define START 8
 enum { READY, RUN, PAUSE, DONE };
 /* One tick is 64 CPU cycles. A frame is exactly 280896 cycles. */
-enum { FRAME=4389, SECOND=1<<18, TOOTH=5*SECOND, AREA=4*TOOTH, TOTAL=6*AREA };
+enum { FRAME=4389, SECOND=1<<18, AREA=25*SECOND, TOOTH=AREA/4, TOTAL=6*AREA };
 typedef struct { u16 y,x,tile,pad; } Object;
 static Object oam[128];
 static unsigned used;
+
+// Zero means an empty tooth. Each of the five characters has its own ID.
+static unsigned char kind[24];
+static unsigned rng;
+static unsigned pick(unsigned limit) {
+    rng ^= rng << 13;
+    rng ^= rng >> 17;
+    rng ^= rng << 5;
+    return rng % limit;
+}
+static void populate(unsigned wait_frames) {
+    // At least one resident per side and one unoccupied tooth per group.
+    static const unsigned char layouts[]={5,6,9,10,7,11,13,14};
+    rng ^= wait_frames * 0x9e3779b9u;
+    if(!rng) rng=0x75b176d1u;
+    for(int base=0;base<24;base+=4) {
+        unsigned old=0,used_kinds=0;
+        for(int j=0;j<4;j++) if(kind[base+j]) old|=1u<<j;
+        unsigned n=pick(8);
+        if(layouts[n]==old) n=(n+1+pick(7))%8;
+        for(int j=0;j<4;j++) {
+            int i=base+j;
+            unsigned next=0;
+            if(layouts[n]&(1u<<j)) {
+                // Pick a different character if this tooth is occupied again.
+                unsigned blocked=used_kinds|(1u<<kind[i]);
+                unsigned choices[5], count=0;
+                for(unsigned id=1;id<=5;id++)
+                    if(!(blocked&(1u<<id))) choices[count++]=id;
+                next=choices[pick(count)];
+                used_kinds|=1u<<next;
+            }
+            kind[i]=next;
+        }
+    }
+}
 
 static void copy(const void *src, unsigned dst, unsigned bytes) {
     volatile u32 *dma=(volatile u32*)0x040000d4;
@@ -75,10 +111,6 @@ static void sparkle(unsigned t,int x,int y) {
     if(t<30) sprite(SHINE+8*(t<5||t>=25?0:(t<10||t>=20?1:2)),x,y);
 }
 static void residents(int index,int state,unsigned frame,unsigned sub) {
-    static const unsigned char kind[24]={
-        1,0,2,3, 4,2,1,0, 3,0,4,2,
-        2,3,1,0, 0,1,2,4, 4,2,0,3
-    };
     for(int i=0;i<24;i++) {
         int x=positions[2*i],y=positions[2*i+1];
         unsigned t=frame+i*37;
@@ -88,13 +120,19 @@ static void residents(int index,int state,unsigned frame,unsigned sub) {
             else sparkle(t&255,x-2,y-2);
             continue;
         }
+        if(!kind[i]) continue;
         int pose=(t>>4)&1;
+        int wiggle=0;
         if((t&127)>119) pose=2;
         if(i==index && state!=READY){
-            if(sub>3*SECOND) pose=2;
-            if(sub>4*SECOND) x+=tri(frame,2);
+            if(sub>TOOTH-2*SECOND) pose=2;
+            if(sub>TOOTH-SECOND) wiggle=tri(frame,2);
         }
-        put(BUGS+8*(3*kind[i]+pose),x-7,y-7+tri(t>>1,4)/3,S16,i%2?FLIPX:0);
+        int small=(i%12)>=8;
+        int flip=i%2?FLIPX:0;
+        int bob=tri(t>>1,8)/5;
+        put(BUGS+8*(3*(kind[i]-1)+pose),x-7+wiggle,y-12+bob,S16,flip);
+        put(HOLE+8*small,x-7,y-4-small,S16,flip);
     }
 }
 static void scrub(int i,unsigned sub,unsigned frame) {
@@ -108,8 +146,13 @@ static void scrub(int i,unsigned sub,unsigned frame) {
         y+=((positions[2*i-1]-y)*(128-f))>>7;
     }
     int dx=tri(frame,8)*3/4, dy=tri(frame+4,4)/2;
+    // Finish each stroke across the centre of the tooth, then pull back.
+    if(sub>TOOTH-SECOND) {
+        int lift=(sub-(TOOTH-SECOND))>>14;
+        dy-=down*(lift>8?16-lift:lift);
+    }
     if(sub>=SECOND/2) {
-        int count=2+(sub>>18);
+        int count=2+(sub*4/TOOTH);
         for(int j=0;j<count;j++){
             int t=(frame*2+j*13)&63;
             int bx=x+((j*7+3)%19)-9+tri(t/2+j,4);
@@ -171,6 +214,9 @@ static void draw(int state,unsigned ticks,unsigned frame) {
 }
 void game(void) {
     init();
+    rng=0;
+    for(int i=0;i<24;i++) kind[i]=0;
+    populate(0);
     unsigned ticks=0,frame=0;
     int state=READY,held=0;
     while(1){
@@ -180,7 +226,10 @@ void game(void) {
                 state=PAUSE;
                 REG(0x80)=0;
             }else{
-                if(state!=PAUSE) ticks=frame=0;
+                if(state!=PAUSE) {
+                    populate(frame);
+                    ticks=frame=0;
+                }
                 state=RUN;
                 REG(0x80)=0x1166;
                 blip(1750,0x17,5);
