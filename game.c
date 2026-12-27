@@ -5,16 +5,16 @@ typedef unsigned short u16;
 typedef unsigned int u32;
 #define REG(a) (*(volatile u16 *)(0x04000000 + (a)))
 #define BG ((volatile u16*)0x05000000)
-#define START 8
-enum { READY, RUN, PAUSE, DONE };
+enum { A=1, START=8, RIGHT=16, LEFT=32, UP=64, DOWN=128, DIRECTIONS=240 };
+enum { READY, CHOOSE, RUN, PAUSE, DONE };
 /* One tick is 64 CPU cycles. A frame is exactly 280896 cycles. */
-enum { FRAME=4389, SECOND=1<<18, AREA=25*SECOND, TOOTH=AREA/4, TOTAL=6*AREA };
+enum { FRAME=4389, SECOND=1<<18, AREA=25*SECOND, TOTAL=6*AREA, ALL=63 };
 typedef struct { u16 y,x,tile,pad; } Object;
 static Object oam[128];
 static unsigned used;
 
 // Zero means an empty tooth. Each of the five characters has its own ID.
-static unsigned char kind[24];
+static unsigned char kind[24], resistance[24];
 static unsigned rng;
 static unsigned pick(unsigned limit) {
     rng ^= rng << 13;
@@ -32,6 +32,7 @@ static void populate(unsigned wait_frames) {
         for(int j=0;j<4;j++) if(kind[base+j]) old|=1u<<j;
         unsigned n=pick(8);
         if(layouts[n]==old) n=(n+1+pick(7))%8;
+        unsigned strength=12;
         for(int j=0;j<4;j++) {
             int i=base+j;
             unsigned next=0;
@@ -43,6 +44,9 @@ static void populate(unsigned wait_frames) {
                     if(!(blocked&(1u<<id))) choices[count++]=id;
                 next=choices[pick(count)];
                 used_kinds|=1u<<next;
+                // Two or three residents leave on separate return strokes.
+                resistance[i]=strength;
+                strength-=2;
             }
             kind[i]=next;
         }
@@ -92,12 +96,12 @@ static int tri(unsigned frame,int scale) {
     int t=frame & (4*scale-1);
     return t<2*scale ? t-scale : 3*scale-t;
 }
-static void timer(unsigned ticks) {
-    unsigned s=(TOTAL-ticks+SECOND-1)>>18;
+static void timer(unsigned remaining) {
+    unsigned s=(remaining+SECOND-1)>>18;
     unsigned mins=0, tens=0;
     while(s>=60){s-=60;mins++;}
     while(s>=10){s-=10;tens++;}
-    put(GLASS+8*(ticks==TOTAL?4:(ticks>>18)%5),5,4,S16,0);
+    put(GLASS+8*(remaining?4-((s+4)%5):4),5,4,S16,0);
     put(NUM+8*mins,26,4,S16,0);
     put(NUM+80,36,4,S16,0);
     put(NUM+8*tens,48,4,S16,0);
@@ -110,66 +114,79 @@ static void button(unsigned n,int y) {
 static void sparkle(unsigned t,int x,int y) {
     if(t<30) sprite(SHINE+8*(t<5||t>=25?0:(t<10||t>=20?1:2)),x,y);
 }
-static void residents(int index,int state,unsigned frame,unsigned sub) {
+// A pass is one continuous trip across all four teeth. The centres are
+// at 512, 1536, 2560 and 3584. The extra space lets the brush turn around.
+enum { PASS=4096, PASSES=12 };
+static int path_position(unsigned phase) {
+    int pos=phase%PASS;
+    return (phase/PASS)&1 ? PASS-1-pos : pos;
+}
+// Scale in two steps to keep all products in 32 bits.
+static unsigned sweep_phase(unsigned ticks) {
+    return (ticks*(PASSES*32))/(AREA/128);
+}
+static void residents(int area,unsigned clean,int state,unsigned frame,unsigned ticks) {
+    unsigned phase=sweep_phase(ticks);
     for(int i=0;i<24;i++) {
         int x=positions[2*i],y=positions[2*i+1];
         unsigned t=frame+i*37;
-        if(i<index || (i==index && sub>=TOOTH-SECOND/2)){
-            if(state==DONE && (i==1 || i==2))
-                sprite(SMILE,x-1,y-1);
+        if(clean&(1u<<(i/4))) {
+            if(state==DONE && (i==1 || i==2)) sprite(SMILE,x-1,y-1);
             else sparkle(t&255,x-2,y-2);
             continue;
         }
         if(!kind[i]) continue;
-        int pose=(t>>4)&1;
-        int wiggle=0;
-        if((t&127)>119) pose=2;
-        if(i==index && state!=READY){
-            if(sub>TOOTH-2*SECOND) pose=2;
-            if(sub>TOOTH-SECOND) wiggle=tri(frame,2);
+        unsigned hits=0;
+        if(i/4==area && (state==RUN || state==PAUSE)) {
+            int centre=512+(i%4)*1024;
+            int pos=path_position(phase);
+            hits=phase/PASS;
+            hits+=(hits&1)?pos<=centre:pos>=centre;
+            if(hits>=resistance[i]){
+                unsigned burst=phase-(resistance[i]*PASS-1-centre);
+                if(burst<960) {
+                    if(state==RUN && sweep_phase(ticks-FRAME)<phase-burst)
+                        blip(1870,0x17,3);
+                    int r=burst/32;
+                    for(int j=-1;j<=1;j++)
+                        sprite(FOAM+8*(3-r/8),x+j*(4+r/2),y+(area<3?-1:1)*r/2);
+                    sparkle(r,x,y-2);
+                } else sparkle(t&255,x,y);
+                continue;
+            }
         }
-        int small=small_hole[i];
-        int flip=i%2?FLIPX:0;
+        int pose=(t&127)>119?2:(int)((t>>4)&1);
+        if(hits>=2) pose=3;  // unimpressed
+        if(hits>=4) pose=4;  // angry
+        if(hits>=7) pose=5;  // dizzy
+        int wiggle=hits>=7?tri(t>>1,2):0;
+        int small=small_hole[i],flip=i%2?FLIPX:0;
         int bob=tri(t>>1,8)/5;
-        put(BUGS+8*(3*(kind[i]-1)+pose),x-7+wiggle,y-12+bob,S16,flip);
+        put(BUGS+8*(6*(kind[i]-1)+pose),x-7+wiggle,y-12+bob,S16,flip);
         put(HOLE+8*small,x-7,y-4-small,S16,flip);
     }
 }
-static void scrub(int i,unsigned sub,unsigned frame) {
-    int x=positions[2*i],y=positions[2*i+1];
-    int down=i>=12? -1:1;
-    int right=x<120?1:-1;
-    // Glide within a group. At a change of side, start directly on the
-    // newly highlighted teeth so the brush never sweeps across other zones.
-    if(i%4!=0 && sub<SECOND/2) {
-        int f=(sub>>10);
-        x+=((positions[2*i-2]-x)*(128-f))>>7;
-        y+=((positions[2*i-1]-y)*(128-f))>>7;
-    }
-    int dx=tri(frame,8)*3/4, dy=tri(frame+4,4)/2;
-    // Finish each stroke across the centre of the tooth, then pull back.
-    if(sub>TOOTH-SECOND) {
-        int lift=(sub-(TOOTH-SECOND))>>14;
-        dy-=down*(lift>8?16-lift:lift);
-    }
-    if(sub>=SECOND/2) {
-        int count=2+(sub*4/TOOTH);
-        for(int j=0;j<count;j++){
-            int t=(frame*2+j*13)&63;
-            int bx=x+((j*7+3)%19)-9+tri(t/2+j,4);
-            int by=y+down*(7-t/4);
-            sprite(FOAM+8*(t>>4),bx,by);
-        }
-        if(sub>=TOOTH-SECOND/2) {
-            unsigned pop=(sub-TOOTH+SECOND/2)>>12;
-            for(int j=-1;j<=1;j++){
-                sprite(FOAM+8*(3-pop/8),x+j*(4+pop/2),y-down*(int)pop/2);
-            }
-            sparkle(pop,x,y-2);
-        }
+static void scrub(int area,unsigned phase,unsigned frame) {
+    int u=path_position(phase)-512;
+    if(u<0) u=0;
+    if(u>3072) u=3072;
+    int segment=u==3072?2:u/1024;
+    int f=u-segment*1024;
+    const unsigned char *p=positions+8*area+2*segment;
+    int x=p[0]+((p[2]-p[0])*f>>10);
+    int y=p[1]+((p[3]-p[1])*f>>10);
+    // Keep the handle on the same side throughout each pass.
+    int down=area>=3?-1:1, right=area%3==2?-1:1;
+    x+=tri(frame,8)/2;
+    y+=tri(frame+4,8)/3-(down>0?4:0);
+    for(int j=0;j<4;j++){
+        int t=(frame*2+j*15)&63;
+        int bx=x+((j*7+3)%19)-9+tri(t/2+j,4);
+        int by=y+down*(9-t/5);
+        sprite(FOAM+8*((t/16)%3),bx,by);
     }
     int fx=(right<0?FLIPX:0)|(down<0?FLIPY:0);
-    int sx=x+dx-(right>0?13:50),sy=y+dy+(down>0?-1:-31);
+    int sx=x-(right>0?13:50),sy=y+(down>0?-1:-31);
     put(BRUSH,sx,sy,WIDE,fx);
     put(HANDLE,sx+(right>0?64:-32),sy,S32,fx);
 }
@@ -180,36 +197,75 @@ static void celebration(unsigned t) {
             put(CONFETTI+(i%4)*2,4+(i*59)%224+tri((t>>2)+i,4),25+y,S8,i&2?FLIPX:0);
     }
 }
-static void draw(int state,unsigned ticks,unsigned frame) {
-    unsigned area=ticks/AREA;
-    unsigned i=ticks/TOOTH;
-    unsigned sub=ticks-i*TOOTH;
+// The displayed columns are left, front, right. Internal IDs are
+// front, left, right in each jaw, matching the six palette banks.
+static int move_cursor(int area,unsigned clean,unsigned key) {
+    static const int grid[3]={1,0,2};
+    int row=area/3,col=grid[area%3];
+    if(key&(UP|DOWN)){
+        row=(key&UP)?0:1;
+        for(int dist=0;dist<3;dist++) {
+            for(int c=0;c<3;c++) {
+                int next=row*3+grid[c];
+                if((c==col-dist || c==col+dist) && !(clean&(1u<<next))) return next;
+            }
+        }
+    } else {
+        for(int i=0;i<3;i++){
+            col=(col+((key&LEFT)?2:1))%3;
+            int next=row*3+grid[col];
+            if(!(clean&(1u<<next))) return next;
+        }
+    }
+    return area;
+}
+static void selector(int area,unsigned clean,unsigned frame) {
+    static const int cx[3]={120,48,191};
+    int n=0;
+    for(unsigned m=clean;m;m>>=1) n+=m&1;
+    int bounce=tri(frame>>2,4)/2;
+    put(POINTER,cx[area%3]-7,area<3?70+bounce:74-bounce,S16,area<3?0:FLIPY);
+    sprite(STAR,189,151);
+    put(NUM+8*n,199,145,S16,0);
+    put(NUM+48,221,145,S16,0);
+}
+static void draw(int state,int area,unsigned clean,unsigned ticks,unsigned frame) {
+    unsigned phase=sweep_phase(ticks);
     used=0;
-    timer(ticks);
+    timer(state==READY?TOTAL:state==DONE?0:AREA-ticks);
     if(state==READY) button(0,65+tri(frame>>2,4)/2);
+    if(state==CHOOSE) selector(area,clean,frame);
     if(state==PAUSE) button(1,65);
     if(state==DONE) {button(2,65+tri(frame>>2,4)/2);celebration(frame);}
-    if(state==RUN) scrub(i,sub,frame);
-    residents(i,state,frame,sub);
-    for(unsigned a=0;a<area;a++) sprite(STAR,23+a*38,149);
+    if(state==RUN) scrub(area,phase,frame);
+    residents(area,clean,state,frame,ticks);
+    if(state!=CHOOSE) {
+        for(int a=0;a<6;a++)
+            if(clean&(1u<<a)) sprite(STAR,23+a*38,149);
+    }
     for(unsigned j=used;j<128;j++) oam[j].y=0x200;
     unsigned header=state==READY?0:state==PAUSE?7:state==DONE?8:area+1;
-    unsigned progress=((ticks-area*AREA)*16)/AREA;
+    unsigned progress=ticks*16/AREA;
 
     vblank();
     copy(oam,0x07000000,sizeof(oam));
     static unsigned old_header;
-    if(REG(0)==0x80 || old_header!=header) {
+    static int menu;
+    if(REG(0)==0x80) {old_header=99; menu=0;}
+    if(old_header!=header) {
         copy(headers+header*5760,0x06000000,5760);
         old_header=header;
     }
-    for(unsigned a=0;a<6;a++) {
-        const u16 *bank=colors+(a<area?12:a==area && state!=READY?6:0);
+    if(menu!=(state==CHOOSE)) {
+        menu=state==CHOOSE;
+        copy(menu?choices:background+240*144,0x06000000+240*144,sizeof(choices));
+    }
+    for(int a=0;a<6;a++) {
+        int finished=clean&(1u<<a);
+        const u16 *bank=colors+(finished?12:a==area && state!=READY?6:0);
         for(int k=0;k<6;k++) BG[1+a*6+k]=bank[k];
-        for(unsigned k=0;k<16;k++){
-            // Each bar uses a private set of colors (see art.py).
-            BG[37+a*16+k]=colors[18+(a<area?1:a==area && k<progress?2:0)];
-        }
+        for(unsigned k=0;k<16;k++)
+            BG[37+a*16+k]=colors[18+(finished?1:a==area && k<progress?2:0)];
     }
     REG(0)=0x1140;
 }
@@ -218,38 +274,56 @@ void game(void) {
     rng=0;
     for(int i=0;i<24;i++) kind[i]=0;
     populate(0);
-    unsigned ticks=0,frame=0;
-    int state=READY,held=0;
+    unsigned ticks=0,frame=0,held=0,clean=0;
+    int state=READY,area=0;
     while(1){
-        int key=(~REG(0x130))&START;
-        if(key && !held){
-            if(state==RUN){
+        unsigned key=(~REG(0x130))&0x3ff;
+        unsigned pressed=key&~held;
+        held=key;
+        if((state==READY || state==DONE) && (pressed&(START|A|DIRECTIONS))) {
+            populate(frame);
+            ticks=frame=clean=0;
+            area=0;
+            if(pressed&DIRECTIONS) area=move_cursor(area,clean,pressed);
+            state=CHOOSE;
+            blip(1740,0x17,4);
+        } else if(state==CHOOSE) {
+            if(pressed&DIRECTIONS) {
+                int next=move_cursor(area,clean,pressed);
+                if(next!=area) blip(1850,0x17,3);
+                area=next;
+            }
+            if(pressed&A) {
+                state=RUN;
+                frame=0;
+                blip(1750,0x17,5);
+            }
+        } else if(pressed&START) {
+            if(state==RUN) {
                 state=PAUSE;
                 REG(0x80)=0;
-            }else{
-                if(state!=PAUSE) {
-                    populate(frame);
-                    ticks=frame=0;
-                }
+            } else if(state==PAUSE) {
                 state=RUN;
                 REG(0x80)=0x1166;
                 blip(1750,0x17,5);
             }
         }
-        held=key;
-        draw(state,ticks,frame);
+        draw(state,area,clean,ticks,frame);
         if(state!=PAUSE) frame++;
-        if(state==RUN) {
-            unsigned before=ticks;
+        if(state==RUN){
             ticks+=FRAME;
-            if(ticks>=TOTAL) {
-                ticks=TOTAL;
-                state=DONE;
-                frame=0;
-                blip(1770,0x27,8);
-            } else if(ticks/AREA!=before/AREA) blip(1720,0x27,6);
-            else if((ticks+SECOND/2)/TOOTH!=(before+SECOND/2)/TOOTH)
-                blip(1870,0x17,3);
+            if(ticks>=AREA) {
+                clean|=1u<<area;
+                ticks=frame=0;
+                if(clean==ALL) {
+                    state=DONE;
+                    blip(1770,0x27,8);
+                } else {
+                    state=CHOOSE;
+                    do {area=(area+1)%6;} while(clean&(1u<<area));
+                    blip(1720,0x27,6);
+                }
+            }
         }
     }
 }

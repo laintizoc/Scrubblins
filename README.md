@@ -4,31 +4,37 @@
 Stelle die Geschwindigkeit auf 100 % und schalte den Schnellvorlauf aus.
 Der Timer folgt der emulierten Zeit.
 
-Drücke die **START**-Taste des emulierten GBA. Die Bürste beginnt vorne oben.
-Mit derselben Taste kannst du die Uhr anhalten, weitermachen und nach dem
-Schlussbild eine neue Runde beginnen. Alle anderen GBA-Tasten sind ohne Funktion.
+## So spielst du
 
-## So läuft die Runde
+1. Drücke **START**, um zur Auswahl zu kommen.
+2. Zeige mit dem **Steuerkreuz** auf den Bereich, den du putzen möchtest.
+   Mit hoch und runter wechselst du den Kiefer, mit links und rechts die
+   Zahnreihe. Der gelbe Pfeil und die leuchtenden Zähne zeigen deine Wahl.
+3. Drücke **A**. Jetzt hast du **25 Sekunden** für diesen Bereich.
+   Mit **START** kannst du pausieren und weitermachen.
+4. Nach dem Signal bekommst du einen Stern. Wähle den nächsten Bereich und
+   drücke wieder **A**. Während du auswählst, steht die Uhr.
+5. Mit sechs Sternen hast du es geschafft! Drücke **START** für eine neue Runde.
 
-Die gelben Zähne zeigen dir, wo du gerade dran bist. Folge der Bürste.
-In jedem der sechs Bereiche schauen zwei oder drei Zahnmännchen aus
-kleinen Löchern. Die Bürste putzt auch die freien Zähne. Nach 25 Sekunden
-bekommst du einen Stern und der nächste Bereich leuchtet auf.
+## Wo möchtest du anfangen?
 
-| Restzeit am Anfang | Bereich |
-| --- | --- |
-| 2:30 | Oben vorne |
-| 2:05 | Oben links |
-| 1:40 | Oben rechts |
-| 1:15 | Unten vorne |
-| 0:50 | Unten links |
-| 0:25 | Unten rechts |
+| Links | Vorne | Rechts |
+| --- | --- | --- |
+| Oben links | Oben vorne | Oben rechts |
+| Unten links | Unten vorne | Unten rechts |
 
-Vorne sind die vier Schneidezähne. Dann putzt du die vier Zähne links
-und danach die vier Zähne rechts, jeweils von vorne nach hinten.
 Wie im Spiegel ist deine linke Seite auf dem Bildschirm links.
-Die Bürste zeigt dir zuerst die drei Bereiche oben und danach die drei unten.
-Nach zweieinhalb Minuten gibt es Konfetti und zwei lächelnde Schneidezähne.
+Vorne sind die vier Schneidezähne. Zu jeder Seite gehören die vier Zähne
+daneben bis ganz nach hinten. Die Auswahl überspringt fertige Bereiche.
+
+Die Bürste fährt zwölfmal über alle vier Zähne im gewählten Bereich.
+Auch die freien Zähne bekommen Schaum ab. Aus den kleinen Löchern schauen
+zwei oder drei Zahnmännchen. Bei jedem Durchgang zählt das Spiel mit,
+wie oft die Bürste sie erwischt. Sie verlieren ihr Grinsen, werden wütend
+und schließlich schwindelig. Dann verschwinden sie nacheinander im Schaum.
+
+Die sechs Abschnitte ergeben zusammen **2 Minuten und 30 Sekunden Putzzeit**.
+Die Zeit zum Auswählen und alle Pausen kommen zusätzlich dazu.
 
 Beim Start einer Runde werden die Plätze neu ausgelost. In jedem Bereich
 ändert sich mindestens ein Platz gegenüber der vorherigen Runde. Wenn ein
@@ -61,6 +67,6 @@ und den ROM-Header. Der Build braucht keine Grafikdateien und kein externes BIOS
 
 Mit einem C-Compiler und den Entwicklungsdateien von libmgba 0.10.5
 startet `make check` einen vollständigen Durchlauf ohne grafische Oberfläche.
-Der Test prüft START, gehaltene und andere Tasten, Pause, Fortsetzen,
-die Putzreihenfolge und Markierung der sechs Bereiche, die Verteilung der Figuren und Löcher, die Sterne
-sowie neue Runden und einen Neustart des Emulators.
+Der Test wählt die sechs Bereiche in einer eigenen Reihenfolge und prüft
+Markierung, Countdown, Pausen, gehaltene Tasten, zwölf vollständige
+Bürstenbewegungen, Gesichtsausdrücke, Löcher, Sterne und neue Runden.

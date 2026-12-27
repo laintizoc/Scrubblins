@@ -39,7 +39,7 @@ static int count(int first,int end) {
     return result;
 }
 // Verify actual BG tiles and palette on each tooth, independent of the path.
-static void check_highlight(int active) {
+static void check_highlight(int active,unsigned clean) {
     for(int j=0;j<24;j++) {
         int x=positions[2*j], y=positions[2*j+1];
         int zone=(y<80?0:3)+(x<78?1:x>161?2:0);
@@ -47,23 +47,29 @@ static void check_highlight(int active) {
         int pixel=(y/8*30+x/8)*64+(y%8)*8+x%8;
         int idx=gba->busRead8(gba,0x06000000+pixel);
         assert(idx>=1 && (idx-1)/6==zone);
-        int bank=zone<active?12:zone==active?6:0;
+        int bank=(clean&(1u<<zone))?12:zone==active?6:0;
         assert(gba->busRead16(gba,0x05000000+2*idx)==colors[bank+(idx-1)%6]);
     }
 }
-static void check_brush(int j) {
+static int check_brush(int area) {
     for(int k=0;k<128;k++) {
         unsigned o=0x07000000+8*k;
         int y=gba->busRead16(gba,o);
         if((y&0x200) || (gba->busRead16(gba,o+4)&1023)!=BRUSH) continue;
         int x=gba->busRead16(gba,o+2);
         int head=(x&511)+((x&0x1000)?50:13);
-        assert(abs(head-positions[2*j])<=6);
-        assert(abs((y&255)+(j<12?1:31)-positions[2*j+1])<=2);
-        return;
+        assert(head>=(area%3==0?81:area%3==1?17:165));
+        assert(head<=(area%3==0?158:area%3==1?74:222));
+        assert(!!(x&0x2000)==(area>=3));
+        int mask=0;
+        for(int j=0;j<4;j++)
+            if(abs(head-positions[8*area+2*j])<=6) mask|=1<<j;
+        return mask;
     }
     assert(0 && "Missing brush");
+    return 0;
 }
+static int poses[24];
 // Read the actual character and hole sprites from GBA object memory.
 static int layout(int *out) {
     int total=0,holes[24]={0};
@@ -82,7 +88,8 @@ static int layout(int *out) {
         if(t<BUGS) holes[j]++;
         else {
             assert(!out[j]);
-            out[j]=1+(t-BUGS)/24;
+            out[j]=1+(t-BUGS)/48;
+            poses[j]=((t-BUGS)/8)%6;
             total++;
         }
     }
@@ -109,6 +116,24 @@ static void check_round(int *out,const int *prev) {
     }
     printf("\n");
 }
+static int tile(int i) {
+    return gba->busRead16(gba,0x07000004+8*i)&1023;
+}
+static int clock_seconds(void) {
+    return (tile(1)*60+tile(3)*10+tile(4))/8;
+}
+static void show(int frames,int keys) {
+    for(int f=0;f<frames;f++){
+        run(1,keys);
+        if(f%3==2) capture();
+    }
+}
+static void menu(int zone,unsigned clean) {
+    assert(header()==zone+1);
+    check_highlight(zone,clean);
+    assert(count(POINTER,POINTER+8)==1 && !count(BRUSH,HANDLE));
+    assert(clock_seconds()==25);
+}
 int main(int argc,char **argv){
     assert(argc>=2);
     struct mStandardLogger logger;
@@ -129,69 +154,100 @@ int main(int argc,char **argv){
         assert(recording);
     }
     run(60,0);
-    for(int i=0;i<20;i++) {run(3,0x3f7);capture();}
+    show(60,0);
     int ready[24],first[24],next[24],current[24];
-    assert(header()==0);
+    assert(header()==0 && clock_seconds()==150);
     check_round(ready,NULL);
-    int last=0,start=0,done=0,checked=0;
-    for(int f=1;f<=9100;f++) {
-        run(1,f<=24?8:0);
-        if(f%3==0) capture();
-        if(f==500){
-            layout(current);
-            run(8,8);
-            assert(header()==7);
-            layout(next);
-            assert(!memcmp(current,next,sizeof(current)));
-            memcpy(paused,fb,sizeof(fb));
-            run(95,0);
-            assert(!memcmp(paused,fb,sizeof(fb)));
-            run(1,8);
+    show(6,8);show(36,0);
+    menu(0,0);
+    check_round(first,ready);
+    // Pick a non-default route, starting at upper left, then lower right.
+    const int route[]={1,5,2,4,3,0}, keys[]={32,128,16,32,128,0};
+    unsigned clean=0;
+    for(int z=0;z<6;z++) {
+        int area=route[z];
+        if(keys[z]) show(6,keys[z]);
+        show(54,0);
+        menu(area,clean);
+        layout(current);
+        for(int j=0;j<24;j++)
+            assert(current[j]==((clean&(1u<<(j/4)))?0:first[j]));
+        assert(count(STAR,CONFETTI)==1);
+        printf("Recording zone %d\n",area);
+        int start=0,done=0,extra=0,coverage=0,passes=0,mood[4]={0};
+        for(int f=1;f<=1510;f++) {
+            // Held A and direction presses while brushing must not skip zones.
+            run(1,f<=12 || f>=1450?1:f==108?32:0);
+            if(f%3==0) capture();
+            if(count(BRUSH,HANDLE)==0) {
+                if(!start) continue;
+                done=f;
+                break;
+            }
+            if(!start) start=f;
+            coverage|=check_brush(area);
+            if(coverage==15) {passes++;coverage=0;}
+            assert(header()==area+1);
+            if(f%10==0) {
+                layout(current);
+                for(int j=0;j<24;j++){
+                    if(j/4!=area){
+                        assert(current[j]==((clean&(1u<<(j/4)))?0:first[j]));
+                        if(current[j]) assert(poses[j]<3);
+                    } else if(current[j]) {
+                        int level=poses[j]<3?0:poses[j]-2;
+                        assert(level>=mood[j%4]);
+                        mood[j%4]=level;
+                    }
+                }
+            }
+            if(f==500 && !z) {
+                for(int n=0;n<8;n++) {
+                    run(1,8);
+                    extra+=count(BRUSH,HANDLE);
+                }
+                assert(header()==7);
+                int remain=clock_seconds();
+                memcpy(paused,fb,sizeof(fb));
+                run(95,0);
+                assert(!memcmp(paused,fb,sizeof(fb)));
+                for(int n=0;n<3;n++) {
+                    run(1,n==0?8:0);
+                    extra+=count(BRUSH,HANDLE);
+                }
+                assert(clock_seconds()==remain && header()==area+1);
+            }
+            if(f==880) assert(clock_seconds()==11);
         }
-        if(f==500 || f==501) continue;
-        if(f==503) {
-            layout(next);
-            assert(!memcmp(current,next,sizeof(current)));
-        }
-        if(f%30==0) layout(current);
-        // Compare the elapsed frames between the first label and each change.
-        int h=header();
-        if(checked<24 && f==185+checked*373) {
-            assert(h==1+checked/4);
-            check_brush(checked++);
-        }
-        if(h!=last) {
-            if(!last) start=f;
-            printf("Frame %d, header %d\n",f,h);
-            assert(h==(last==6?8:last+1));
-            int groups=h==8?6:h-1;
-            double seconds=(f-start)*280896.0/16777216;
-            assert(seconds>=groups*25-0.04 && seconds<=groups*25+0.04);
-            check_highlight(groups);
-            assert(count(STAR,CONFETTI)==groups);
-            if(!groups) check_round(first,ready);
-            layout(current);
-            for(int j=0;j<24;j++)
-                assert(current[j]==(j<groups*4?0:first[j]));
-            if(h==8) done=f;
-            last=h;
+        double elapsed=(done-start+extra)*280896.0/16777216;
+        printf("Area %d: %d full traversals, %.3f seconds\n",area,passes,elapsed);
+        assert(start>0 && start<5 && elapsed>24.99 && elapsed<25.02);
+        assert(passes==12);
+        for(int i=0;i<4;i++) if(first[4*area+i]) assert(mood[i]==3);
+        clean|=1u<<area;
+        show(15,1);
+        show(30,0);
+        if(z<5) {
+            assert(count(POINTER,POINTER+8)==1 && clock_seconds()==25);
+            assert(!(clean&(1u<<(header()-1))));
         }
     }
-    assert(done>start && start<5 && checked==24);
+    assert(header()==8 && count(STAR,CONFETTI)==6 && !layout(current));
+    check_highlight(-1,63);
+    assert(clock_seconds()==0);
+    show(45,0);
     run(12,8);
-    assert(header()==1);
+    menu(0,0);
     check_round(next,first);
-    for(int i=0;i<35;i++) {run(3,0);capture();}
     if(recording) fclose(recording);
-    // A fresh boot with a different START time must vary the first round too.
     gba->reset(gba);
     run(83,0);
     run(6,8);
-    assert(header()==1);
+    menu(0,0);
     check_round(next,NULL);
     assert(memcmp(next,first,sizeof(first))!=0);
     gba->deinit(gba);
     mLogFilterDeinit(&filter);
-    printf("Passed. %.3f seconds of active brushing.\n",(done-start)*280896.0/16777216);
+    puts("Passed.");
     return 0;
 }

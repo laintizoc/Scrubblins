@@ -186,6 +186,33 @@ array('positions',[v for key in path for v in coords[key]])
 array('small_hole',[int(n>=4) for lower,n,side in path])
 array('background',tiles(bg))
 
+# Alternate bottom strip while choosing. Keep the star count as live sprites.
+canvas(240,16)
+box(0,0,239,15,navy)
+box(8,1,13,13,'68bfea',1)
+box(4,5,17,9,'68bfea',1)
+box(9,2,12,12,white)
+box(5,6,16,8,white)
+box(9,6,12,9,'65cfe4',1)
+font['Ä']=font['A']
+def legend(x,txt):
+    for a in txt:
+        if a=='Ä':
+            box(x+1,0,x+2,1,white)
+            box(x+7,0,x+8,1,white)
+        for row,v in enumerate(bytes.fromhex(font[a])):
+            for i in range(5):
+                if v&(16>>i):
+                    box(x+i*2,3+row*11//7,x+1+i*2,2+(row+1)*11//7,white)
+        x+=11
+legend(22,'WÄHLEN')
+oval(94,0,108,14,'ff992b')
+oval(94,0,108,12,sun)
+label(99,3,'A',navy,1)
+legend(114,'PUTZEN')
+line([(216,2),(212,12)],'8ea4cd',2)
+array('choices',tiles(im))
+
 headers=[]
 for title in ['ZAHNPUTZZEIT','OBEN VORNE','OBEN LINKS','OBEN RECHTS',
               'UNTEN VORNE','UNTEN LINKS','UNTEN RECHTS','PAUSE','GESCHAFFT!']:
@@ -264,7 +291,7 @@ hues=[('59bb39','a6ef3c','dcff6c'),('8650cf','c481ff','e9baff'),
       ('fa6531','ffac32','ffeb6b'),('048aae','20e2da','92ffef'),
       ('df4384','ff7ead','ffbfd8')]
 for k,(shadow,mid,hi) in enumerate(hues):
-    for frame in range(3):
+    for frame in range(6):
         canvas(16,16)
         step=frame==1
         if k==0:
@@ -292,7 +319,29 @@ for k,(shadow,mid,hi) in enumerate(hues):
         box(2,4,13,12,shadow,r-1)
         box(2,4,13,10,mid,r-1)
         box(4,4,8,4,hi)
-        if frame==2:
+        if frame==5:
+            # Dizzy eyes, wobbly mouth, and a bead of sweat.
+            for x in (3,9):
+                line([(x,5),(x+3,8)],ink)
+                line([(x,8),(x+3,5)],ink)
+            line([(5,11),(6,10),(7,11),(8,10),(9,11),(10,10)],ink)
+            poly([(13,0),(10,4),(12,6),(15,5),(15,3)],ink)
+            oval(12,2,14,5,'40d9ff')
+            p(13,3,white)
+        elif frame==4:
+            for x in (3,9):
+                box(x,5,x+3,8,white,1)
+                box(x+1,6,x+2,8,ink)
+            line([(2,4),(7,6)],ink,2)
+            line([(13,4),(8,6)],ink,2)
+            line([(5,11),(6,10),(9,10),(10,11)],ink,2)
+        elif frame==3:
+            for x in (3,9):
+                box(x,5,x+3,8,white,1)
+                box(x+1,6,x+2,8,ink)
+                box(x,5,x+3,5,ink)
+            box(5,10,10,10,ink)
+        elif frame==2:
             for x in (4,9):line([(x,6),(x+2,7),(x,8)],ink)
         elif k==1:
             box(5,4,10,9,white,2)
@@ -304,8 +353,8 @@ for k,(shadow,mid,hi) in enumerate(hues):
             for x in (3,9):
                 box(x,5,x+3,8,white,1)
                 box(x+1+step,6,x+2+step,8,ink)
-        if k==2 or frame==2:box(7,10,8,11,ink)
-        else:
+        if frame==2:box(7,10,8,11,ink)
+        elif frame<2:
             line([(5,9),(6,10),(9,10),(10,9)],ink)
             if k==0 or k==3:box(7,11,8,11,white)
         p(3,9,'ff6c80');p(12,9,'ff6c80')
@@ -383,6 +432,12 @@ for i,c in enumerate([sun,'ff6c80',aqua,'bc84ff']):
     canvas(8,8)
     line([(1,2),(5,5)],c,3)
     save('CONFETTI' if not i else None)
+canvas(16,16)
+poly([(7,0),(15,8),(15,10),(11,10),(11,15),(4,15),(4,10),(0,10),(0,8)],ink)
+poly([(7,2),(13,8),(10,8),(10,13),(5,13),(5,8),(2,8)],'ef832a')
+poly([(7,2),(12,7),(9,7),(9,12),(6,12),(6,7),(3,7)],sun)
+line([(5,6),(7,4),(9,6)],white)
+save('POINTER')
 assert len(pal)<=256 and len(sprites)<=32768
 array('sprites',sprites)
 array('palette',[rgb(c) for c in pal],2)
