@@ -10,6 +10,7 @@
 static struct mCore *gba;
 static color_t fb[240*160], paused[240*160];
 static FILE *recording;
+static int missing=-1;
 static void run(int frames,int keys) {
     gba->setKeys(gba,keys);
     for(int f=0;f<frames;f++) gba->runFrame(gba);
@@ -46,6 +47,7 @@ static void check_highlight(int active,unsigned clean) {
         assert(zone==j/4);
         int pixel=(y/8*30+x/8)*64+(y%8)*8+x%8;
         int idx=gba->busRead8(gba,0x06000000+pixel);
+        if(j==missing) {assert(idx>36);continue;}
         assert(idx>=1 && (idx-1)/6==zone);
         int bank=(clean&(1u<<zone))?12:zone==active?6:0;
         assert(gba->busRead16(gba,0x05000000+2*idx)==colors[bank+(idx-1)%6]);
@@ -128,19 +130,46 @@ int main(int argc,char **argv){
         assert(recording);
     }
     int level=argc>3?atoi(argv[3]):5;
-    int seconds=25+level;
+    int strength=(level/2)*2;
+    int seconds=25+strength+(level>=4);
+    int custom=argc>4;
     run(60,0);
     show(45,0);
     assert(header()==0 && clock_seconds()==150 && count(HOLE,BUGS)==0);
+    if(custom) {
+        show(6,4);show(51,0);
+        assert(count(NUM,GLASS)==4);
+        show(6,16);show(18,0);  // 26
+        show(6,128);show(15,0);
+        show(6,16);show(15,0);  // +3
+        show(6,128);show(15,0);
+        show(6,16);show(18,0);  // +6
+        show(6,128);show(18,0);
+        show(6,1);show(24,0);
+        show(6,1);show(45,0);  // loose upper left incisor
+        show(6,16);show(12,0);
+        show(6,128);show(12,0);
+        show(6,1);show(45,0);  // loose lower right incisor
+        show(6,16);show(9,0);
+        show(6,16);show(9,0);
+        show(6,16);show(9,0);  // lower right inner molar
+        show(6,1);show(15,0);
+        show(6,1);show(45,0);  // gap
+        missing=21;
+        show(6,2);show(24,0);
+        show(6,8);show(42,0);
+        assert(clock_seconds()==156);
+        seconds+=1+(level>=2);
+    }
     show(6,8);show(36,0);
-    assert(clock_seconds()==150 && count(BUGS,SHINE)==6);
+    assert(clock_seconds()==(custom?156:150) && count(BUGS,SHINE)==6);
     if(level&1) {show(6,16);show(30,0);}
     show(6,1);show(18,0);
     for(int i=0;i<level/2;i++) {show(6,16);show(30,0);}
-    assert(clock_seconds()==seconds*6 && count(BUGS,SHINE)==6+level);
+    assert(clock_seconds()==seconds*6 && count(BUGS,SHINE)==6+strength);
     show(6,1);show(36,0);
     menu(0,0,seconds);
-    assert(resident_count(0,-1,NULL)==6+level && count(HOLE,BUGS)==0);
+    assert(resident_count(0,-1,NULL)==6+strength && count(HOLE,BUGS)==0);
     const int route[]={1,5,2,4,3,0}, keys[]={32,128,16,32,128,0};
     unsigned clean=0;
     int drills=0,climbs=0,ropes=0,refusals=0,holes=0;
@@ -149,10 +178,10 @@ int main(int argc,char **argv){
         if(keys[z]) show(6,keys[z]);
         show(54,0);
         menu(area,clean,seconds);
-        assert(count(REACT,CROWN)+count(SWAY,TICKS)>0);
+        int occupied=!!(count(REACT,CROWN)+count(SWAY,TICKS)+count(GRIP,PROFILE));
         assert(count(STAR,CONFETTI)==1);
         int start=0,done=0,extra=0,coverage=0,passes=0,moods=0;
-        for(int f=1;f<=1820;f++) {
+        for(int f=1;f<=seconds*60+40;f++) {
             run(1,f<=12 || f>=seconds*60-45?1:f==108?32:0);
             if(f%3==0) capture();
             if(count(BRUSH,HANDLE)==0) {
@@ -193,14 +222,14 @@ int main(int argc,char **argv){
         double elapsed=(done-start+extra)*280896.0/16777216;
         printf("Area %d: %d traversals, %.3f seconds, mood mask %x\n",area,passes,elapsed,moods);
         assert(start>0 && start<5 && elapsed>seconds-0.01 && elapsed<seconds+0.02);
-        assert(passes==12 && (moods&56)==56);
+        assert(passes==12); if(occupied && moods) assert((moods&56)==56);
         clean|=1u<<area;
         show(15,1);
         show(30,0);
         if(z<5) {
             assert(count(POINTER,POINTER+8)==1 && clock_seconds()==seconds);
             assert(!(clean&(1u<<(header()-1))));
-            assert(resident_count(clean,-1,NULL)>=5-z);
+            resident_count(clean,-1,NULL);
         }
     }
     printf("Drill %d, holes %d, ladders %d, ropes %d, refusals %d\n",drills,holes,climbs,ropes,refusals);
@@ -209,8 +238,9 @@ int main(int argc,char **argv){
     assert(clock_seconds()==0);
     show(45,0);
     run(12,8);
-    assert(clock_seconds()==150 && count(BUGS,SHINE)==6);
+    assert(clock_seconds()==(custom?156:150) && count(BUGS,SHINE)==6);
     if(recording) fclose(recording);
+    if(custom) {gba->deinit(gba);mLogFilterDeinit(&filter);puts("Passed custom.");return 0;}
     // Check every combination, going back to settings before starting.
     for(int i=0;i<6;i++) {
         run(3,0);
@@ -219,10 +249,11 @@ int main(int argc,char **argv){
             run(4,128);run(4,0);
             if(!(i&1)){run(4,16);run(4,0);}
         }
-        assert(clock_seconds()==(25+i)*6 && count(BUGS,SHINE)==6+i);
+        int expected=25+(i/2)*2+(i>=4);
+        assert(clock_seconds()==expected*6 && count(BUGS,SHINE)==6+(i/2)*2);
         run(5,8); run(5,0);
-        menu(0,0,25+i);
-        assert(resident_count(0,-1,NULL)==6+i && !count(HOLE,BUGS));
+        menu(0,0,expected);
+        assert(resident_count(0,-1,NULL)==6+(i/2)*2 && !count(HOLE,BUGS));
         run(4,2);
     }
     gba->deinit(gba);

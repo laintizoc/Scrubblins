@@ -1,65 +1,85 @@
-# Zahnputzzeit 6
+# Zahnputzzeit 7
 
-Öffne **Zahnputzzeit-6.gba** in einem Game-Boy-Advance-Emulator wie mGBA.
-Stelle die Geschwindigkeit auf 100 % und schalte den Schnellvorlauf aus.
-Der Timer folgt der emulierten Zeit. Das Spiel legt keine Spielstände an.
+Öffne **Zahnputzzeit-7.gba** in einem Game-Boy-Advance-Emulator wie mGBA.
+Bei 100 % Geschwindigkeit entspricht die Putzzeit der tatsächlichen Zeit.
+Im Schnellvorlauf läuft auch der Countdown schneller.
 
-## So spielst du
+## Los geht's
 
-1. Drücke **START**. Wähle mit **links oder rechts** morgens oder abends
-   und drücke **A**.
-2. Wie viel hast du heute genascht? Wähle nichts, wenig oder viel.
-   Die Sanduhr zeigt die gesamte Putzzeit. Unten siehst du, wie viele
-   Zahnmännchen mitspielen. Drücke **A**.
-3. Wähle mit dem **Steuerkreuz** deine erste Stelle. Hoch und runter wechseln
-   den Kiefer, links und rechts wechseln zwischen links, vorne und rechts.
-   Der gelbe Pfeil und die leuchtenden Zähne zeigen deine Wahl.
-   Vor dem ersten Putzen kommst du mit **B** zurück zur Startauswahl.
-4. Drücke **A** und putze mit der Bürste auf dem Bildschirm mit.
-   **START** pausiert den Countdown und setzt ihn wieder fort.
-5. Für jeden fertigen Bereich bekommst du einen Stern. Wähle den nächsten
-   Bereich und drücke wieder **A**. Geputzte Bereiche werden übersprungen.
-   Mit sechs Sternen hast du es geschafft! **START** öffnet eine neue Runde.
+1. Drücke **START** oder **A**. Mit **links und rechts** wählst du morgens
+   oder abends. Das ändert die Farben des Hintergrunds.
+2. Drücke **A**. Wie viel hast du heute genascht? Wähle nichts, wenig oder
+   viel. Oben siehst du die gesamte Putzzeit, unten die Zahl der Figuren.
+   Drücke **A**, um zur Bereichswahl zu kommen.
+3. Das **Steuerkreuz** bewegt den blauen Pfeil. Hoch und runter wechseln
+   zwischen Ober- und Unterkiefer. Links und rechts wechseln zwischen
+   den Seiten und der Mitte. Wie im Spiegel ist deine linke Seite links.
+   Vor dem ersten Putzen kommst du mit **B** zurück ins Startmenü.
+4. Drücke **A**, um den blauen Bereich zu putzen. **START** pausiert den
+   Countdown und setzt ihn wieder fort.
+5. Für jeden geputzten Bereich bekommst du einen Stern. Wähle den nächsten
+   Bereich und drücke wieder **A**. Beim Auswählen bleibt die Uhr stehen.
+   Wenn du fertig bist, kannst du mit **START** eine neue Runde beginnen.
 
-## Wie lange dauert eine Runde?
+## Einstellungen mit SELECT
 
-| Heute genascht | Morgens | Abends |
-| --- | --- | --- |
-| Nichts | 6 Zahnmännchen · 2:30 min | 7 Zahnmännchen · 2:36 min |
-| Wenig | 8 Zahnmännchen · 2:42 min | 9 Zahnmännchen · 2:48 min |
-| Viel | 10 Zahnmännchen · 2:54 min | 11 Zahnmännchen · 3:00 min |
+Drücke **SELECT** auf dem Titelbild oder im Startmenü. Wechsle mit **hoch
+und runter** zwischen den drei Zeiten und dem Wackelzahnmodus. Mit **links
+und rechts** änderst du die Sekunden einzeln. Halte die Taste für größere
+Änderungen gedrückt. **START** oder **SELECT** kehrt direkt zum Startmenü
+oder Titelbild zurück. Die Einstellungen gelten sofort und bleiben für
+weitere Runden erhalten, bis das Spiel neu gestartet wird. Kein Spielstand.
 
-Alle sechs Bereiche bekommen gleich viel Zeit, jeweils 25 bis 30 Sekunden.
-Die Uhr steht beim Auswählen und in den Pausen still.
+### Putzzeit je Bereich
 
-## Was machen die Zahnmännchen?
+| Heute genascht | Einstellung ab Werk | Zeit je Bereich | Gesamt bei sechs Bereichen | Figuren |
+| --- | --- | --- | --- | --- |
+| Nichts | 25 s Grundzeit | 25 s | 2:30 min | 6 |
+| Wenig | +2 s | 27 s | 2:42 min | 8 |
+| Viel | +5 s | 30 s | 3:00 min | 10 |
 
-Beim Start werden die Plätze neu ausgelost. In jedem Bereich sitzen
-ein oder zwei Zahnmännchen. Beobachte sie schon bei der Bereichswahl!
-Grün zittert, Lila schreckt aus dem Schlaf, Orange lässt den Bohrer fallen,
-Blau hüpft und Rosa wackelt frech mit dem Po. Mit 15 % Wahrscheinlichkeit
-trägt in einer Runde eines der Zahnmännchen die Königskrone.
+Die Grundzeit kann zwischen 20 und 60 Sekunden liegen. Jeder Zuschlag
+kann einzeln von 0 bis 30 Sekunden eingestellt werden. Das Spiel addiert
+immer nur den gewählten Zuschlag zur Grundzeit. Bei 26 Sekunden Grundzeit,
++3 für wenig und +6 für viel ergeben sich 26, 29 oder 32 Sekunden.
+Die Tageszeit hat keinen Einfluss auf die Dauer oder die Figurenanzahl.
 
-Die Bürste fährt zwölfmal über alle vier Zähne im gewählten Bereich.
-Bei besetzten Zähnen schrubbt sie extra hin und her. Die Zahnmännchen
-verlieren ihr Grinsen, werden wütend und verschwinden im Schaum.
+### Wackelzähne und Zahnlücken
 
-Anderswo im Mund bohren die Zahnmännchen gelegentlich Löcher oder hüpfen
-zum Nachbarzahn. Manchmal klettern sie eine Leiter hoch oder seilen sich ab.
-Ein Wechsel in einen anderen Bereich ist nur möglich, wenn dort ein freier
-Zahn wartet und im bisherigen Bereich noch ein Zahnmännchen bleibt.
-Bei sechs Figuren sind daher nur Sprünge innerhalb eines Bereichs möglich.
-Nach dem Klettern oder Abseilen bleibt die Figur auf dem neuen Zahn,
-während sich Leiter oder Seil einziehen.
+Wähle **Wackelzahnmodus** und drücke **A**. Im Zahnplan steuerst du
+den Rahmen mit dem **Steuerkreuz**. Mit jedem Druck auf **A** wechselt
+der Zahn zwischen **fest**, **wackelt**, **Lücke** und wieder **fest**.
+Wackelzähne haben eine violette Markierung. Mit **B** kommst du zurück
+zu den Zeitfeldern. Mit **START** schließt du die Einstellungen.
 
-Schon geputzte Bereiche bleiben sauber. Beim Versuch, dorthin zu wechseln,
-schaut das Zahnmännchen erst hin, zuckt zurück, streckt die Zunge heraus
-und dreht sich weg. Die Sprechblase „BÄH!“ ist rund zwei Sekunden sichtbar.
-Rosa dreht sich bei der Auswahl seitlich, wackelt mit dem Po und zwinkert.
+Bereiche, in denen alle Zähne fehlen, werden ausgelassen. Die Gesamtzeit
+und die Zahl der Sterne passen sich daran an. Falls alle 24 Zähne fehlen,
+öffnet sich vor dem Spielen wieder der Zahnplan. Die Figurenanzahl ist auf
+die Zahl der vorhandenen Zähne begrenzt.
 
-Die Zeit und die Anzahl der Figuren sind Spielregeln. Das Spiel erkennt
-keine echten Putzbewegungen. Längeres Putzen gleicht Naschen nicht aus.
-Echte Löcher lassen sich nicht wegputzen und gehören in die Zahnarztpraxis.
+## Im Mund
+
+- Ungeputzte Zähne haben einen warmen Farbton. Zwischen manchen Zähnen
+  steckt etwas zu essen. Nach einigen Bürstenstrichen verschwinden die
+  Reste. Fertige Bereiche strahlen weiß und glitzern.
+- Rosa rüttelt am Wackelzahn. Blau baut sich eine Schaukel. Wer auf dem
+  Wackelzahn sitzt, kann von Runde zu Runde wechseln. Lass den Bereich
+  kurz ausgewählt, um den beiden zuzusehen.
+- Liegt eine Lücke auf dem Weg, kann ein Zahnmännchen mit einem Stab
+  hinüberspringen. Dafür braucht es einen freien Landeplatz.
+- Grün kann bei der Bereichswahl schnell über die Grenze zum Nachbarzahn
+  fliehen, wenn dieser frei und ungeputzt ist. Auch ein leerer Bereich
+  mit vorhandenen Zähnen bekommt seine volle Putzzeit.
+- Lila schläft, Orange bohrt gelegentlich Löcher und Rosa provoziert
+  die Bürste. Mit 15 % Wahrscheinlichkeit trägt ein Zahnmännchen die
+  Königskrone. Beim Klettern oder Abseilen bleiben die Figuren am Ziel.
+  Vor sauberen Bereichen drehen sie sich angewidert um.
+- Die Bürste fährt zwölfmal durch jeden Bereich. Bei besetzten Zähnen
+  schrubbt sie zusätzlich hin und her. Über Lücken hebt sie ab.
+
+Die Zeit und die Figuren sind Spielregeln. Das Spiel erkennt keine echten
+Putzbewegungen. Längeres Putzen gleicht Naschen nicht aus. Echte Löcher
+lassen sich nicht wegputzen und gehören in die Zahnarztpraxis.
 
 ## Selbst bauen
 
@@ -71,34 +91,24 @@ python3 -m pip install ziglang==0.13.0 Pillow
 make ZIG="python3 -m ziglang"
 ```
 
-Der Build erzeugt `Zahnputzzeit.gba`. Die Datei `game.c` steuert Animation,
-Timer und Pieptöne. Die Funktion `bonus()` liefert die zusätzliche Anzahl
-an Figuren und Sekunden pro Bereich. `art.py` zeichnet die Grafiken und
-erzeugt Paletten, Hintergrundkacheln und Sprites. `startup.s`, `gba.ld`
-und `header.py` bilden den Startcode, das Speicherlayout und den ROM-Header.
-Der Build braucht keine Grafikdateien und kein externes BIOS.
+Der Build erzeugt `Zahnputzzeit.gba`. Die Datei `game.c` steuert Spiel,
+Animationen und Timer. `art.py` zeichnet die Grafiken und erzeugt Paletten,
+Hintergrundkacheln und Sprites. `startup.s`, `gba.ld` und `header.py` bilden
+Startcode, Speicherlayout und ROM-Header. Der Build braucht keine
+externen Grafiken und kein externes BIOS.
 
-## Emulatortest
+## Tests
 
-Mit einem C-Compiler und den Entwicklungsdateien von libmgba 0.10.5
-startet `make check` einen vollständigen Durchlauf ohne grafische Oberfläche.
-Der Test prüft unter anderem die sechs Kombinationen im Menü, Bereichswahl,
-Countdown, Pausen, zwölf vollständige Bürstenbewegungen, Gesichtsausdrücke,
-Sterne und den Neustart. Für volle Runden mit allen Einstellungen nach
+`make check-motion` testet die Bewegungslogik, die Zeitberechnung, Lücken,
+die Flucht und beide Wackelzahn-Animationen mit einem lokalen C-Compiler.
+Mit den Entwicklungsdateien von libmgba 0.10.5 startet `make check`
+einen vollständigen Durchlauf im Emulator. Für alle sechs Kombinationen
+und einen zusätzlichen Durchlauf mit eigenen Zeiten und Zahnplan nach
 `make check` unter Linux ausführen
 
 ```sh
 for i in 0 1 2 3 4 5; do
     build/check Zahnputzzeit.gba /dev/null "$i" || exit 1
 done
+build/check Zahnputzzeit.gba /dev/null 5 custom
 ```
-
-
-## Bewegungstest
-
-Mit `make check-motion` simuliert ein lokaler C-Test 1.200 Runden mit
-wechselnder Reihenfolge. Er prüft unter anderem die Bewegungsrichtung
-am Seil und auf der Leiter, die Landeposition, freie Ziele, den Schutz
-geputzter Zähne und die Dauer der Ekelreaktion. Der Test prüft auch
-die Bewegung der Bürste zwischen den Zähnen. Dafür genügt ein C-Compiler
-zusätzlich zu Python und Pillow.

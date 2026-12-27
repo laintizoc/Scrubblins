@@ -15,9 +15,9 @@ def tiles(im):
         for y in range(0,im.height,8) for x in range(0,im.width,8))
 
 # Reserve independent palette banks for the six groups of teeth and meter.
-enamel = '4c4979 88a9d8 bce1f6 e4f7ff ffffff ffffff'.split()
-lit = 'b7572b ff952f ffce40 fff28b fff8c1 ffffff'.split()
-clean = '3e7d9d 6fcfe5 a1f2f4 e0ffff ffffff ffffff'.split()
+enamel = '594467 97777e cba787 eecfa6 ffebc8 fff9e1'.split()
+lit = '15377b 2559be 448bf7 70beff 99deff e0fcff'.split()
+clean = '22769d 5ebecf 99eceb dfffff ffffff ffffff'.split()
 pal = ['000000']+enamel*6+['39426a']*96
 def col(c):
     if isinstance(c,int): return c
@@ -136,25 +136,49 @@ zones = (
 )
 zone_of = {key:z for z,group in enumerate(zones) for key in group}
 assert len(zone_of)==12
-def tooth(n,side,lower):
+def tooth(n,side,lower,pose=0):
     left,right,top,bottom=teeth[n]
     c=1+(lower*3+zone_of[n,side])*6
     w=right-left
     h=bottom-top
+    # Draw each tooth in a fixed strip. Tilt only the crown around its root.
+    x0=left if side else 240-right
+    cx=x0+w//2-(not side)
+    cy=(top+bottom)//2
+    if lower:cy=164-cy
     def shape(offset,points):
-        poly([(239-left-x if side==0 else left+x,164-top-y if lower else top+y)
-              for x,y in points],c+offset)
-    shape(0,[(-1,5),(2,1),(6,0),(w-5,0),(w-1,2),(w+1,6),
-             (w,h-3),(w-3,h),(3,h),(0,h-2),(-1,h-5)])
-    shape(1,[(0,5),(3,2),(w-5,1),(w-1,4),(w-1,h-4),(w-3,h-2),
-             (3,h-2),(1,h-3),(0,h-5)])
-    shape(2,[(1,5),(4,2),(w-5,1),(w-2,4),(w-2,h-5),(w-4,h-3),(3,h-3),(1,h-5)])
-    shape(3,[(1,5),(4,2),(w-5,2),(w-3,4),(w-3,h-6),(w-5,h-5),(3,h-5),(1,h-7)])
-    shape(4,[(2,6),(4,4),(w-6,4),(w-4,6),(w-4,h-7),(w-6,h-6),(3,h-6),(2,h-8)])
+        tilt=0 if pose<2 else pose-4
+        def pos(x,y):
+            u=x if side else w-1-x
+            u+=round(tilt*y/h)
+            if pose>=2: u=1+round(u*(w-3)/(w-1))
+            return x0+max(0,min(w-1,u)),164-top-y if lower else top+y
+        poly([pos(x,y) for x,y in points],c+offset if isinstance(offset,int) else offset)
+    if pose==1:
+        shape('691b4a',[(0,3),(w-1,3),(w-1,8),(w-4,6),(4,6),(0,8)])
+        shape('ff8591',[(0,3),(w-1,3),(w-1,6),(w-4,4),(4,4),(0,6)])
+        return cx,cy
+    shape(0,[(0,5),(3,1),(6,0),(w-6,0),(w-2,2),(w-1,6),
+             (w-1,h-3),(w-4,h),(3,h),(0,h-2)])
+    shape(1,[(1,5),(4,2),(w-6,1),(w-2,4),(w-2,h-4),(w-4,h-1),
+             (3,h-1),(1,h-3)])
+    # Tapered enamel, bright facets, an inset biting plane and a central fissure.
+    d=4 if n<2 else 7
+    k=h-d
+    shape(2,[(1,5),(4,2),(w-5,2),(w-2,4),(w-2,k),(w-4,k+2),(3,k+2),(1,k)])
+    shape(3,[(2,5),(4,2),(w-6,2),(w-3,4),(w-3,k),(w-5,k+1),(3,k+1),(2,k-1)])
+    shape(4,[(2,6),(5,3),(w-6,3),(w-4,5),(w-4,k-1),(w-6,k),(4,k),(2,k-2)])
     shape(5,[(3,4),(5,3),(7,3),(5,5),(3,7)])
-    return ((239-left-w//2 if side==0 else left+w//2),
-            (164-(top+bottom)//2 if lower else (top+bottom)//2))
-
+    shape(2,[(2,k),(4,k+1),(w-4,k+1),(w-2,k),(w-3,h-3),(w-5,h-2),(4,h-2)])
+    shape(5,[(2,k-1),(5,k),(w-5,k),(w-3,k-1),(w-4,k),(4,k)])
+    if n>=2:
+        shape(3,[(2,k+1),(w//2,k+3),(w-3,k+1),(w-5,k+4),(4,k+4)])
+        shape(1,[(3,k+2),(w//2,k+3),(w-4,k+2),(w//2,k+4)])
+        shape(5,[(3,k+1),(5,k+1),(4,k+2)])
+        shape(3,[(4,h-2),(w//2,h-3),(w-5,h-2)])
+    if pose>=2:
+        shape('8650cf',[(w//2-3,2),(w//2-1,1),(w//2+1,3),(w//2+3,2),(w//2+1,5),(w//2-1,3),(w//2-3,5)])
+    return cx,cy
 canvas(240,160)
 box(0,0,239,159,'54e5e9')
 for x in range(-150,260,26):
@@ -165,6 +189,7 @@ for x,y,r in [(6,40,11),(30,34,4),(209,34,5),(231,46,9),(237,104,11),
 for x,y,r in [(25,48,3),(47,35,3),(9,116,3),(38,124,3),(224,128,4),(222,34,2),(184,132,3)]:
     glint(x,y,r,white)
 mouth()
+bare=im.copy()
 coords={}
 for lower in range(2):
     for side in range(2):
@@ -185,6 +210,24 @@ path=[(lower,n,side) for lower in range(2) for group in zones for n,side in grou
 array('positions',[v for key in path for v in coords[key]])
 array('small_hole',[int(n>=4) for lower,n,side in path])
 array('background',tiles(bg))
+# Fixed 2-byte aligned patches, one per tooth and pose. Empty gums, rigid
+# crowns and five tilts share exactly the same footprint and centre.
+rects=[]
+pixels=bytearray()
+for lower,n,side in path:
+    left,right,top,bottom=teeth[n]
+    x=left if side else 240-right
+    y=164-bottom if lower else top
+    w,h=right-left,bottom-top+1
+    rects.extend([x,y,w,h,len(pixels)//2])
+    for pose in range(7):
+        im=bare.copy()
+        d=ImageDraw.Draw(im)
+        tooth(n,side,lower,pose)
+        pixels.extend(im.crop((x,y,x+w,y+h)).tobytes())
+array('patches',rects,2)
+array('crowns',pixels)
+
 
 # Alternate bottom strip while choosing. Keep the star count as live sprites.
 canvas(240,16)
@@ -225,13 +268,13 @@ for title in ['ZAHNPUTZZEIT','OBEN VORNE','OBEN LINKS','OBEN RECHTS',
     first,_,last=title.partition(' ')
     if first=='ZAHNPUTZZEIT':first,last='ZAHN','PUTZZEIT'
     label(x,4,first,white,b=1)
-    if last:label(x+width(first)+(10 if ' ' in title else 2),4,last,sun,b=1)
+    if last:label(x+width(first)+(10 if ' ' in title else 2),4,last,'79dfff',b=1)
     if title in ['GESCHAFFT!','PAUSE']:
         for i in (x-12,237-x+81+11):
             glint(i,11,4,sun)
     headers.extend(tiles(im))
 array('headers',headers)
-array('colors',[rgb(c) for c in enamel+lit+clean+['39426a','43ecce',sun]],2)
+array('colors',[rgb(c) for c in enamel+lit+clean+['39426a','43ecce','79dfff']],2)
 sprites=bytearray()
 sprite_offsets={}
 def save(name=None):
@@ -418,9 +461,9 @@ for title in ['START','WEITER','NOCH MAL']:
     w=width(title)+29
     x=(128-w)//2
     box(x-2,3,x+w+2,30,ink,11)
-    box(x,5,x+w,28,'e26b27',9)
-    box(x,4,x+w,25,sun,9)
-    box(x+5,5,x+w-5,6,'fff799',1)
+    box(x,5,x+w,28,'2559be',9)
+    box(x,4,x+w,25,'79dfff',9)
+    box(x+5,5,x+w-5,6,white,1)
     poly([(x+9,9),(x+9,20),(x+17,15),(x+17,14)],navy)
     label(x+22,8,title,navy,b=1)
     whole=im
@@ -440,8 +483,8 @@ for i,c in enumerate([sun,'ff6c80',aqua,'bc84ff']):
     save('CONFETTI' if not i else None)
 canvas(16,16)
 poly([(7,0),(15,8),(15,10),(11,10),(11,15),(4,15),(4,10),(0,10),(0,8)],ink)
-poly([(7,2),(13,8),(10,8),(10,13),(5,13),(5,8),(2,8)],'ef832a')
-poly([(7,2),(12,7),(9,7),(9,12),(6,12),(6,7),(3,7)],sun)
+poly([(7,2),(13,8),(10,8),(10,13),(5,13),(5,8),(2,8)],'2559be')
+poly([(7,2),(12,7),(9,7),(9,12),(6,12),(6,7),(3,7)],'79dfff')
 line([(5,6),(7,4),(9,6)],white)
 save('POINTER')
 # Rosa turns in profile, looks back, then shifts her weight between her feet.
@@ -678,8 +721,8 @@ def stripe(h):
         poly([(x,h),(x+8,h),(x+h+8,0),(x+h,0)],'303f72')
 def card(x,y,w,h,chosen,focus):
     box(x,y+2,x+w,y+h+2,'101941',6)
-    box(x,y,x+w,y+h,sun if chosen and focus else aqua if chosen else '6075a2',6)
-    box(x+2,y+2,x+w-2,y+h-2,'fff099' if chosen and focus else 'b2ffff' if chosen else navy,4)
+    box(x,y,x+w,y+h,'448bf7' if chosen and focus else aqua if chosen else '6075a2',6)
+    box(x+2,y+2,x+w-2,y+h-2,'79dfff' if chosen and focus else 'b2ffff' if chosen else navy,4)
     if chosen:
         box(x+6,y+1,x+w-6,y+1,white)
     return navy if chosen else white
@@ -749,6 +792,101 @@ for txt in ('WEITER','LOS!'):
     legend(154,txt)
     help_rows.extend(tiles(im))
 array('setup_help',help_rows)
+
+# Bits of broccoli, biscuit and a red apple peel.
+for k in range(3):
+    canvas(8,8)
+    if k==0:
+        poly([(1,0),(7,2),(4,7),(1,5),(0,2)],'276350')
+        poly([(1,1),(6,2),(3,6)],'59bb39')
+        line([(2,1),(3,3)],'dcff6c')
+    elif k==1:
+        box(0,1,6,6,'a85132',2)
+        box(1,1,5,4,'ffac32',1)
+        p(2,2,white);p(4,3,'a85132');p(6,7,'fa6531')
+    else:
+        poly([(2,0),(6,2),(4,7),(0,4)],'b42d72')
+        poly([(2,1),(5,2),(4,5),(1,4)],'ff346e')
+        p(2,2,white)
+    save('CRUMB' if not k else None)
+canvas(8,8)
+box(0,0,2,2,ink)
+box(1,0,1,1,sun)
+save('LINK')
+canvas(8,8)
+box(0,0,7,3,ink)
+box(1,1,7,2,'ffac32')
+save('SEAT')
+canvas(8,8)
+line([(0,6),(0,0),(6,0)],navy,3)
+line([(0,6),(0,0),(6,0)],aqua,1)
+save('BRACKET')
+font['Ü']='0a00111111110e'
+font['Ö']='0a000e1111110e'
+font['Ä']='0a000e111f1111'
+def badge(x,y,w,txt,c='79dfff'):
+    box(x,y,x+w,y+12,c,4)
+    label(x+(w-width(txt,1))//2,y+3,txt,navy,1)
+def strip_help(txt):
+    canvas(240,16)
+    box(0,0,239,15,navy)
+    badge(17,2,47,'SELECT')
+    caption(149,3,txt,white)
+strip_help('EINSTELLUNGEN')
+array('start_hint',tiles(im))
+canvas(240,24)
+box(0,0,239,23,navy)
+box(0,23,239,23,sea)
+badge(86,5,45,'SELECT')
+caption(185,7,'OPTIONEN',white)
+array('setup_title',tiles(im))
+def centered(y,txt):
+    label((240-width(txt))//2,y,txt,white,b=1)
+options=[]
+for active in range(4):
+    stripe(160)
+    box(0,0,239,23,navy)
+    centered(5,'EINSTELLUNGEN')
+    label(22,27,'PUTZZEIT JE BEREICH',aqua,1)
+    for k,txt in enumerate(('NICHTS','WENIG','VIEL','WACKELZAHNMODUS')):
+        y=37+25*k
+        c=card(10,y,219,21,active==k,True)
+        caption(26+(len(txt)*9-2)//2,y+6,txt,c)
+        if k==3:
+            badge(177,y+5,28,'A',white if active==k else aqua)
+        else:
+            box(153,y+2,208,y+19,'283563',4)
+            if k:
+                box(157,y+10,163,y+11,aqua)
+                box(160,y+7,161,y+14,aqua)
+            label(195,y+7,'S',aqua,1)
+            if active==k:
+                for direction in [-1,1]:
+                    x=181+direction*36
+                    poly([(x+3*direction,y+10),(x-2*direction,y+5),(x-2*direction,y+15)],navy)
+    box(0,140,239,159,navy)
+    badge(10,144,14,'B')
+    caption(66,146,'ZURÜCK',white)
+    badge(121,144,44,'START')
+    caption(199,146,'FERTIG',white)
+    options.extend(tiles(im))
+array('settings',options)
+edit_titles=[]
+for txt in ('FEST','WACKELT','LÜCKE'):
+    canvas(240,24)
+    box(0,0,239,23,navy)
+    box(0,23,239,23,sea)
+    caption(53,7,'ZAHNPLAN',white)
+    label(118,5,txt,'79dfff',b=1)
+    edit_titles.extend(tiles(im))
+array('edit_titles',edit_titles)
+canvas(240,16)
+box(0,0,239,15,navy)
+badge(7,1,14,'A')
+caption(61,3,'ÄNDERN',white)
+badge(121,1,14,'B')
+caption(180,3,'ZURÜCK',white)
+array('edit_hint',tiles(im))
 
 # Twilight palette for the sky, independent of the enamel and the characters.
 twilight={'54e5e9':'56458c','60e9ec':'655599','96f9ff':'9a9ee6','48d9ec':'8274ca',

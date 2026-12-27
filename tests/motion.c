@@ -77,7 +77,65 @@ static void check_event(int area,unsigned clean,unsigned f) {
         if(type!=HOP) assert(prev==to);
     }
 }
+static void check_specials(void) {
+    reset_game();
+    assert(round_seconds()==25);
+    for(int k=0;k<2;k++) {
+        night=k;
+        seconds[0]=29;seconds[1]=7;seconds[2]=9;
+        snacks=0;assert(round_seconds()==29 && n_bugs()==6);
+        snacks=1;assert(round_seconds()==36 && n_bugs()==8);
+        snacks=2;assert(round_seconds()==38 && n_bugs()==10);
+    }
+    for(int t=0;t<200;t++) {
+        for(int i=0;i<24;i++) dental[i]=pick(3);
+        populate(t);
+        int n=0;
+        for(int i=0;i<24;i++) {
+            if(dental[i]==GAP) assert(!kind[i] && !crumb[i]);
+            if(crumb[i]) assert(i%4!=3 && dental[i+1]!=GAP);
+            n+=kind[i]!=0;
+        }
+        assert(n==n_bugs());
+    }
+    memset(dental,GAP,sizeof dental);
+    populate(1); assert(!n_bugs() && skipped()==ALL && !n_areas());
+    dental[10]=FIRM;
+    populate(2); assert(kind[10] && n_areas()==1 && skipped()==59);
+    memset(dental,0,sizeof dental);
+    memset(kind,0,sizeof kind);
+    kind[0]=1; king=0;
+    flee(0,2);assert(!action.type);
+    dental[4]=GAP;flee(0,0);assert(!action.type);
+    dental[4]=FIRM;kind[4]=2;flee(0,0);assert(!action.type);
+    kind[4]=0;flee(0,0);assert(action.type==FLEE && action.dst==4);
+    for(int i=0;i<34;i++) animate(0,0,i);
+    assert(kind[4]==1 && !kind[0] && king==4);
+    dental[5]=GAP;
+    start_event(0,0,1);
+    assert(action.type==VAULT && action.dst==6);
+    for(int i=0;i<122;i++) {
+        used=0;actor(4,RUN,0,i,0,0);find_tile(LINK,LINK+2);assert(used<40);
+        animate(0,0,i);
+    }
+    assert(kind[6] && !kind[4] && !kind[5] && king==6);
+    for(int id=4;id<=5;id++) for(int jaw=0;jaw<=1;jaw++) {
+        int i=1+jaw*12;
+        dental[i]=LOOSE;kind[i]=id;player=i;
+        int a=0,b=0;
+        for(playtime=0;playtime<192;playtime++) {
+            used=0;play_loose(i);assert(used<70);
+            if(id==4) find_tile(SEAT,SEAT+2);
+            a+=tilt(i)==-2;b+=tilt(i)==2;
+        }
+        assert(a && b);
+    }
+    puts("Timing, gaps, escape, pole vault and both loose-tooth animations passed.");
+    reset_game();
+}
+
 int main(void) {
+    check_specials();
     unsigned triggers[]={125,470,840,1210};
     for(int trial=0;trial<1200;trial++) {
         night=trial%2;

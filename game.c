@@ -5,9 +5,10 @@ typedef unsigned short u16;
 typedef unsigned int u32;
 #define REG(a) (*(volatile u16 *)(0x04000000 + (a)))
 #define BG ((volatile u16*)0x05000000)
-enum { A=1, B=2, START=8, RIGHT=16, LEFT=32, UP=64, DOWN=128, DIRECTIONS=240 };
-enum { IDLE, BORE, HOP, CLIMB, DESCEND, REPEL };
-enum { READY, SETUP, CHOOSE, RUN, PAUSE, DONE };
+enum { A=1, B=2, SELECT=4, START=8, RIGHT=16, LEFT=32, UP=64, DOWN=128, DIRECTIONS=240 };
+enum { IDLE, BORE, HOP, CLIMB, DESCEND, REPEL, VAULT, FLEE };
+enum { READY, SETUP, CHOOSE, RUN, PAUSE, DONE, OPTIONS, EDIT };
+enum { FIRM, LOOSE, GAP };
 /* One tick is 64 CPU cycles. A frame is exactly 280896 cycles. */
 enum { FRAME=4389, SECOND=1<<18, ALL=63 };
 typedef struct { u16 y,x,tile,pad; } Object;
@@ -24,45 +25,94 @@ static unsigned pick(unsigned limit) {
     rng ^= rng << 5;
     return rng % limit;
 }
-static int bonus(void) {return night+2*snacks;}
+static int seconds[3];
+static int round_seconds(void) {return seconds[0]+(snacks?seconds[snacks]:0);}
+static int bonus(void) {return 2*snacks;}
+static unsigned char dental[24],crumb[24];
+static const int row[]={7,6,5,4,0,1,2,3,8,9,10,11};
+static int tooth_at(int pos) { return pos/12*12+row[pos%12]; }
+static int neighbour(int i,int dir) {
+    int col=0;
+    while(row[col]!=i%12) col++;
+    col+=dir;
+    return col<0 || col>=12?-1:12*(i/12)+row[col];
+}
+static int teeth_left(int a) {
+    int n=0;
+    for(int i=4*a;i<4*a+4;i++) n+=dental[i]!=GAP;
+    return n;
+}
+static unsigned skipped(void) {
+    unsigned mask=0;
+    for(int a=0;a<6;a++) if(!teeth_left(a)) mask|=1u<<a;
+    return mask;
+}
+static int n_areas(void) {
+    int total=0;
+    for(int a=0;a<6;a++) total+=teeth_left(a)>0;
+    return total;
+}
+static int n_bugs(void) {
+    int n=0;
+    for(int a=0;a<6;a++) n+=teeth_left(a);
+    return n<6+bonus()?n:6+bonus();
+}
+static int beside_gap(int i) {
+    for(int d=-1;d<=1;d+=2) {
+        int near=neighbour(i,d);
+        if(near>=0 && dental[near]==GAP) return 1;
+    }
+    return 0;
+}
 static void populate(unsigned wait_frames) {
-    static const unsigned char layouts[]={1,2,4,8,5,6,9,10};
     rng^=wait_frames*0x9e3779b9u;
     if(!rng) rng=0x75b176d1u;
     last_moved=-1;
     last_event=IDLE;
-    duration=(25+bonus())*SECOND;
-    // Shuffle the groups receiving a second resident.
+    duration=round_seconds()*SECOND;
     int order[6]={0,1,2,3,4,5};
     for(int i=5;i>0;i--) {
         int j=pick(i+1),t=order[i];
-        order[i]=order[j];
-        order[j]=t;
+        order[i]=order[j];order[j]=t;
     }
-    int royal=pick(100)<15?(int)pick(6+bonus()):-1;
+    int to_place=n_bugs();
+    int royal=to_place && pick(100)<15?(int)pick(to_place):-1;
+    int loose_role=4+pick(2);
     king=-1;
-    for(int a=0;a<6;a++) {
-        int base=4*order[a],old=0,used_kinds=0;
-        for(int j=0;j<4;j++) if(kind[base+j]) old|=1<<j;
-        int offset=a<bonus()?4:0;
-        int n=pick(4);
-        if(layouts[offset+n]==old) n=(n+1+pick(3))%4;
-        for(int j=0;j<4;j++) {
-            int i=base+j,id=0;
-            if(layouts[offset+n]&(1<<j)) {
-                int blocked=used_kinds|(1<<kind[i]);
-                int choices[5],count=0;
-                for(int k=1;k<=5;k++) if(!(blocked&(1<<k))) choices[count++]=k;
-                id=choices[pick(count)];
-                used_kinds|=1<<id;
-                if(royal--==0) king=i;
-            }
-            kind[i]=id;
-            hole[i]=0;
+    unsigned char prev[24];
+    for(int i=0;i<24;i++) {
+        prev[i]=kind[i]; kind[i]=0;hole[i]=0;crumb[i]=0;
+    }
+    // One resident per available region first. Fill spare slots in shuffled order.
+    for(int turn=0;turn<4 && to_place;turn++) for(int a=0;a<6 && to_place;a++) {
+        int base=4*order[a],best=-1,slot=-1,seen=0;
+        for(int i=base;i<base+4;i++) {
+            if(kind[i]) {seen|=1<<kind[i];continue;}
+            if(dental[i]==GAP) continue;
+            int score=pick(16)+(prev[i]?0:5)+(beside_gap(i)?22:0)+(dental[i]==LOOSE?50:0);
+            if(score>best){best=score;slot=i;}
         }
+        if(slot<0) continue;
+        int options[5],n=0;
+        for(int id=1;id<=5;id++)
+            if(!(seen&(1<<id)) && prev[slot]!=id) options[n++]=id;
+        int id=options[pick(n)];
+        if(dental[slot]==LOOSE) {
+            id=loose_role;
+            loose_role=9-loose_role;
+        }
+        kind[slot]=id;
+        if(royal--==0) king=slot;
+        --to_place;
+    }
+    // A crumb belongs to one pair of existing teeth inside a single region.
+    for(int a=0;a<6;a++) if(pick(4)!=0) {
+        int slots[3],n=0;
+        for(int j=4*a;j<4*a+3;j++)
+            if(dental[j]!=GAP && dental[j+1]!=GAP) slots[n++]=j;
+        if(n) crumb[slots[pick(n)]]=1+pick(3);
     }
 }
-
 enum { LAND=120, TRAVEL_END=166, HOP_END=82, BORE_END=154, REPEL_END=226 };
 static struct { int type,src,dst,age; } action;
 
@@ -71,33 +121,62 @@ static int population(int group) {
     for(int i=4*group;i<4*group+4;i++) n+=kind[i]!=0;
     return n;
 }
+static int can_land(int i,unsigned clean) {
+    return i>=0 && dental[i]!=GAP && !kind[i] && !(clean&(1u<<(i/4)));
+}
+// The shy green resident only escapes across a border to a direct neighbour.
+// It can leave its old area empty. Children still brush that area normally.
+static void flee(int area,unsigned clean) {
+    if(action.type) return;
+    for(int i=area*4;i<area*4+4;i++) if(kind[i]==1) {
+        for(int dir=-1;dir<=1;dir+=2) {
+            int j=neighbour(i,dir);
+            if(can_land(j,clean) && j/4!=area) {
+                action.type=FLEE;action.src=i;action.dst=j;action.age=0;
+                return;
+            }
+        }
+    }
+}
+static void finish_trip(void) {
+    int i=action.src,j=action.dst;
+    kind[j]=kind[i];kind[i]=0;
+    if(king==i) king=j;
+    last_moved=j;
+    action.type=IDLE;
+}
 static void start_event(int area,unsigned clean,int mode) {
-    static const int row[]={7,6,5,4,0,1,2,3,8,9,10,11};
     int best=-1;
     for(int i=0;i<24;i++) {
         if(!kind[i] || i/4==area || (clean&(1u<<(i/4)))) continue;
-        int col=0;
-        while(row[col]!=i%12) col++;
         for(int dir=-1;dir<=1;dir++) {
-            if(dir && (col+dir<0 || col+dir>=12)) continue;
-            int dest=dir?12*(i/12)+row[col+dir]:(i+12)%24;
+            int dest=dir?neighbour(i,dir):(i+12)%24;
             int type=dir?HOP:(i<12?DESCEND:CLIMB);
             if(mode==0) {
                 if(dir || hole[i]) continue;
                 type=BORE;
                 dest=i;
-            } else if(dest/4==area) continue;
-            else if(clean&(1u<<(dest/4))) type=REPEL;
-            else {
-                // Commit to a one-way journey before showing the equipment.
-                if(kind[dest] || (last_moved==i && i/4!=dest/4)) continue;
-                if(i/4!=dest/4 && (population(i/4)<2 || population(dest/4)>=3)) continue;
+            } else {
+                if(dir && dest>=0 && dental[dest]==GAP) {
+                    type=VAULT;
+                    while(dest>=0 && dental[dest]==GAP) {
+                        if(dest/4==area || clean&(1u<<(dest/4))) {dest=-1;break;}
+                        dest=neighbour(dest,dir);
+                    }
+                }
+                if(dest<0 || dental[dest]==GAP || dest/4==area) continue;
+                if(clean&(1u<<(dest/4))) type=REPEL;
+                else {
+                    if(!can_land(dest,clean) || (last_moved==i && i/4!=dest/4)) continue;
+                    if(i/4!=dest/4 && (population(i/4)<2 || population(dest/4)>=3)) continue;
+                }
             }
             if(type==REPEL && (mode!=3 || last_event==REPEL)) continue;
             int score=pick(10);
             if(mode==1 && type==HOP) score+=20;
             if(mode==2 && (type==CLIMB || type==DESCEND)) score+=20;
             if(mode==3 && type==REPEL) score+=20;
+            if(type==VAULT && mode!=3 && last_event!=VAULT) score+=45;
             if((kind[i]==3 && type==BORE) || (kind[i]==4 && type==HOP)) score+=9;
             if(score>best) {
                 best=score;
@@ -109,28 +188,40 @@ static void start_event(int area,unsigned clean,int mode) {
         }
     }
 }
+static int player,playtime,previous_player;
+static int loose_player(int area,unsigned clean,int choosing,int skip) {
+    int who=-1,n=0;
+    for(int i=0;i<24;i++) {
+        if(dental[i]!=LOOSE || (kind[i]!=4 && kind[i]!=5) || (clean&(1u<<(i/4)))) continue;
+        if((i/4==area)!=choosing || i==skip) continue;
+        if(!pick(++n)) who=i;
+    }
+    return who;
+}
 static void animate(int area,unsigned clean,unsigned frame) {
     if(action.type) {
         int type=action.type,age=++action.age;
-        int end=type==REPEL?REPEL_END:type==BORE?BORE_END:type==HOP?HOP_END:TRAVEL_END;
+        int end=type==REPEL?REPEL_END:type==BORE?BORE_END:type==HOP?HOP_END:
+                type==VAULT?122:type==FLEE?34:TRAVEL_END;
         if(age==86 && type==BORE) hole[action.src]=1;
         if(age==end) {
-            if(type==HOP || type==CLIMB || type==DESCEND) {
-                int i=action.src,j=action.dst;
-                kind[j]=kind[i];
-                kind[i]=0;
-                if(king==i) king=j;
-                last_moved=j;
-            }
+            if(type!=BORE && type!=REPEL) finish_trip();
             last_event=type;
             action.type=IDLE;
         }
     }
-    if(!action.type) {
-        if(frame==125) start_event(area,clean,pick(2)?0:1);
+    if(player>=0 && ++playtime>=192) player=-1;
+    if(!action.type && player<0) {
+        if(frame==125 || (frame==1210 && round_seconds()>=24)) {
+            player=loose_player(area,clean,0,previous_player);
+            if(player<0 && frame==125 && previous_player>=0)
+                player=loose_player(area,clean,0,-1);
+            if(player>=0) previous_player=player;
+            playtime=0;
+            if(player<0) start_event(area,clean,pick(frame==125?2:3));
+        }
         if(frame==470) start_event(area,clean,2);
         if(frame==840) start_event(area,clean,clean?3:1);
-        if(frame==1210) start_event(area,clean,pick(3));
     }
 }
 static void copy(const void *src, unsigned dst, unsigned bytes) {
@@ -203,7 +294,7 @@ static int path_position(unsigned phase) {
 }
 // Scale in two steps to keep all products in 32 bits.
 static unsigned sweep_phase(unsigned ticks) {
-    return (ticks*(PASSES*32))/(duration/128);
+    return (ticks*(PASSES*8))/(duration/512);
 }
 // Fixed-point smoothstep. Endpoints are exact, even on the short outer teeth.
 static int ease(int age,int length) {
@@ -233,6 +324,59 @@ static void equipment(int type,int i,int age) {
         put(type==DESCEND?ROPE:LADDER,x,y,S8,0);
     }
 }
+// Short overlapping links form a rigid vaulting pole or the ropes of a swing.
+static void cord(int x1,int y1,int x2,int y2) {
+    int dx=x2-x1,dy=y2-y1;
+    int w=dx<0?-dx:dx,h=dy<0?-dy:dy;
+    int n=(w>h?w:h)/2+1;
+    if(n>22) n=22;
+    int x=x1*256+128,y=y1*256+128;
+    int sx=dx*256/n,sy=dy*256/n;
+    for(int i=0;i<=n;i++,x+=sx,y+=sy) put(LINK,(x>>8)-1,(y>>8)-1,S8,0);
+}
+static int tilt(int i) {
+    if(player!=i) return 0;
+    int age=playtime;
+    if(age<28 || age>=172) return 0;
+    int t=(age-28)%(kind[i]==4?72:36);
+    int h=kind[i]==4?18:9;
+    int q=t/h,r=t%h;
+    int v=mix(0,2,ease((q&1)?h-r:r,h));
+    return q>=2?-v:v;
+}
+static void play_loose(int i) {
+    int id=kind[i],x=positions[i*2],y=positions[i*2+1],age=playtime;
+    int dx=tilt(i),down=i<12?1:-1;
+    int load=ease(age,28)-ease(age-172,20);
+    int flip=i%2?FLIPX:0;
+    int tile=GRIP+16*(id-1)+8*(dx>0);
+    if(id==5) {
+        int px=x+dx*2;
+        int py=y+mix(0,down*5,load);
+        if(age<16 || age>=178) tile=REACT+64;
+        if(dx) put(TICKS,px+(dx>0?7:-14),py-7,S8,dx>0?0:FLIPX);
+        if(king==i) sprite(CROWN,px,py-14);
+        put(tile,px-7,py-12,S16,flip);
+        return;
+    }
+    // Top teeth suspend the swing. Lower teeth carry a little swing frame.
+    int v=age<28?0:age>=172?0:(age-28)%72;
+    int u=v%36;
+    int swing=mix(0,10,ease(u<18?u:36-u,18))*(v>=36?-1:1);
+    int ax=x+dx,ay=y+(i<12?3:-3);
+    int px=ax+swing;
+    int py=y+mix(0,i<12?23:-12,load)-swing*swing/22;
+    int top=i<12?ay:ay-mix(0,25,load);
+    if(king==i) sprite(CROWN,px,py-14);
+    put(tile,px-7,py-12,S16,flip);
+    put(SEAT,px-7,py+1,S8,0);
+    put(SEAT,px+1,py+1,S8,FLIPX);
+    if(i>=12) {
+        cord(ax,ay,ax,top);
+        cord(ax-5,top,ax+5,top);
+    }
+    for(int s=-1;s<=1;s+=2) cord(ax+s*5,top,px+s*6,py+1);
+}
 static void actor(int i,int state,int selected,unsigned frame,int hits,unsigned phase) {
     int id=kind[i],x=positions[i*2],y=positions[i*2+1];
     unsigned t=anim_clock+i*37;
@@ -261,7 +405,29 @@ static void actor(int i,int state,int selected,unsigned frame,int hits,unsigned 
         int tx=positions[2*j],ty=positions[2*j+1];
         int dir=tx<x?-1:1;
         bob=0;
-        if(action.type==BORE) {
+        if(action.type==FLEE) {
+            int f=age-5;
+            if(f<=0) put(ALERT,x-3,y-20,S8,0);
+            int k=ease(f,24);
+            x=mix(x,tx,k);y=mix(y,ty,k);
+            if(f>0 && f<24) bob=-f*(24-f)/18;
+            flip=dir<0?FLIPX:0;
+            special=REACT+8*((age>>2)&1);
+        } else if(action.type==VAULT) {
+            int q=age-22;
+            int k=ease(q,76);
+            int plant=(x+tx)/2;
+            int floor=(y+ty)/2+5;
+            int rise=q>0 && q<76?q*(76-q)/76:0;
+            x=mix(x,tx,k);y=mix(y,ty,k);
+            bob=-rise;
+            if(y+bob<38) bob=38-y;
+            flip=dir<0?FLIPX:0;
+            special=GRIP+16*(id-1)+8*(q>=38);
+            int span=ease(age,22)-ease(age-98,24);
+            int hand=x+dir*4,hy=y+bob-4;
+            cord(hand,hy,mix(hand,plant,span),mix(hy,floor,span));
+        } else if(action.type==BORE) {
             tool=2;
             if(age>=28 && age<112) {
                 bob=(age&2)?1:0;
@@ -363,6 +529,7 @@ static void residents(int area,unsigned clean,int state,unsigned frame,unsigned 
     for(int i=0;i<24;i++) {
         int x=positions[2*i],y=positions[2*i+1];
         unsigned t=anim_clock+i*37;
+        if(dental[i]==GAP) continue;
         if(clean&(1u<<(i/4))) {
             if(state==DONE && (i==1 || i==2)) sprite(SMILE,x-1,y-1);
             else sparkle(t&255,x-2,y-2);
@@ -388,10 +555,14 @@ static void residents(int area,unsigned clean,int state,unsigned frame,unsigned 
                 continue;
             }
         }
-        if(kind[i] && !(action.type && action.src==i)) actor(i,state,selected,frame,hits,phase);
+        if(crumb[i] && hits<3+2*crumb[i]) {
+            int cx=(x+positions[2*i+2])/2,cy=(y+positions[2*i+3])/2;
+            put(CRUMB+2*(crumb[i]-1),cx-3,cy-3+(i<12?2:-2),S8,0);
+        }
+        if(kind[i] && i!=player && !(action.type && action.src==i)) actor(i,state,selected,frame,hits,phase);
         if(hole[i]) {
             int small=small_hole[i];
-            put(HOLE+8*small,x-7,y-4-small,S16,i%2?FLIPX:0);
+            put(HOLE+8*small,x+tilt(i)-7,y-4-small,S16,i%2?FLIPX:0);
         }
     }
 }
@@ -416,7 +587,11 @@ static void scrub(int area,unsigned phase,unsigned frame) {
     y=local<512?mix(ly,y,local/2):mix(y,ry,(local-512)/2);
     int down=area>=3?-1:1, right=area%3==2?-1:1;
     y+=tri(frame+4,8)/3-(down>0?4:0);
-    for(int j=0;j<4;j++){
+    if(dental[i]==GAP) {
+        int lift=local<512?local:1024-local;
+        y+=down*(lift/100);
+    }
+    for(int j=0;j<4 && dental[i]!=GAP;j++){
         int t=(frame*2+j*15)&63;
         int bx=x+((j*7+3)%19)-9+tri(t/2+j,4);
         int by=y+down*(9-t/5);
@@ -459,25 +634,83 @@ static int move_cursor(int area,unsigned clean,unsigned key) {
 static void selector(int area,unsigned clean,unsigned frame) {
     static const int cx[3]={120,48,191};
     int n=0;
-    for(unsigned m=clean;m;m>>=1) n+=m&1;
+    for(unsigned m=clean&~skipped();m;m>>=1) n+=m&1;
     int bounce=tri(frame>>2,4)/2;
     put(POINTER,cx[area%3]-7,area<3?70+bounce:74-bounce,S16,area<3?0:FLIPY);
     sprite(STAR,189,151);
     put(NUM+8*n,199,145,S16,0);
-    put(NUM+48,221,145,S16,0);
+    put(NUM+8*n_areas(),221,145,S16,0);
 }
-// The menu occupies scanlines 24..159. Only copy rows that changed.
+static int setting,edit_pos,origin;
+#define MOUTH ((u16*)0x02000000)
+static unsigned char painted[24];
+static unsigned dirty;
+// Apply aligned pixel pairs to a working copy in external RAM. The fixed
+// tooth strips never overlap, including when several neighbours are missing.
+static void update_crowns(int state,unsigned frame) {
+    dirty=0;
+    for(int i=0;i<24;i++) {
+        int angle=tilt(i);
+        if(state==EDIT && tooth_at(edit_pos)==i) angle=tri(frame>>2,8)/4;
+        int pose=dental[i]==GAP?1:dental[i]==LOOSE?4+angle:0;
+        if(painted[i]==pose) continue;
+        painted[i]=pose;
+        const u16 *r=patches+5*i;
+        const unsigned char *src=crowns+2*r[4]+pose*r[2]*r[3];
+        for(int y=r[1];y<r[1]+r[3];y++) {
+            int begin=(y/8)*30*32+(y%8)*4;
+            for(int x=r[0];x<r[0]+r[2];x+=2) {
+                MOUTH[begin+(x/8)*32+x%8/2]=src[0]|src[1]<<8;
+                src+=2;
+            }
+        }
+        dirty|=1u<<i;
+    }
+}
+static void refresh_crowns(void) {
+    for(int i=0;i<24;i++) if(dirty&(1u<<i)) {
+        const u16 *r=patches+5*i;
+        unsigned span=((r[0]+r[2]+7)/8-r[0]/8)*64;
+        for(int y=r[1]/8;y<=(r[1]+r[3]-1)/8;y++) {
+            unsigned off=(30*y+r[0]/8)*64;
+            copy(MOUTH+off/2,0x06000000+off,span);
+        }
+    }
+}
+static void settings_digits(void) {
+    for(int k=0;k<3;k++) {
+        int n=seconds[k];
+        if(n>=10) put(NUM+8*(n/10),166,41+k*25,S16,0);
+        put(NUM+8*(n%10),178,41+k*25,S16,0);
+    }
+}
+static void editor(unsigned frame) {
+    int i=tooth_at(edit_pos),x=positions[i*2],y=positions[i*2+1];
+    put(POINTER,x-7,i<12?y+14+tri(frame>>2,4)/2:y-30-tri(frame>>2,4)/2,S16,i<12?0:FLIPY);
+    for(int h=0;h<2;h++) for(int v=0;v<2;v++)
+        put(BRACKET,x-10+h*13,y-12+v*17,S8,(h?FLIPX:0)|(v?FLIPY:0));
+}
 static void screens(int state,int area) {
-    static int prev,day_row,snack_row,previous_button,heading;
+    static int prev,day_row,snack_row,previous_button,heading,field;
     if(REG(0)==0x80) {
-        prev=-1;
-        heading=-1;
+        prev=heading=field=-1;
         previous_button=0;
         day_row=snack_row=-1;
     }
-    int title=state==READY || state==SETUP?0:state==PAUSE?7:state==DONE?8:area+1;
+    int title=state==READY?0:state==SETUP?9:state==EDIT?10+dental[tooth_at(edit_pos)]:
+              state==PAUSE?7:state==DONE?8:area+1;
+    if(state==OPTIONS) {
+        if(prev!=OPTIONS || field!=setting) {
+            if(prev==OPTIONS) copy(settings+setting*38400+240*32,0x06000000+240*32,240*104);
+            else copy(settings+setting*38400,0x06000000,38400);
+        }
+        field=setting;heading=-1;prev=OPTIONS;
+        return;
+    }
     if(title!=heading){
-        copy(headers+title*5760,0x06000000,5760);
+        const unsigned char *data=title>=10?edit_titles+(title-10)*5760:
+                                   title==9?setup_title:headers+title*5760;
+        copy(data,0x06000000,5760);
         heading=title;
     }
     if(state==SETUP) {
@@ -492,12 +725,15 @@ static void screens(int state,int area) {
         day_row=d;
         snack_row=s;
     } else {
-        if(prev==SETUP) {
-            copy(background+5760,0x06000000+5760,240*120);
+        if(prev==SETUP || prev==OPTIONS) {
+            copy(MOUTH+2880,0x06000000+5760,240*120);
             copy(night?evening:palette,0x05000000,sizeof(palette));
+        } else if(dirty) refresh_crowns();
+        if(prev!=state) {
+            const unsigned char *footer=state==CHOOSE?choices:state==READY?start_hint:
+                                        state==EDIT?edit_hint:background+240*144;
+            copy(footer,0x06000000+240*144,sizeof(choices));
         }
-        if(prev==SETUP || (prev==CHOOSE)!=(state==CHOOSE))
-            copy(state==CHOOSE?choices:background+240*144,0x06000000+240*144,sizeof(choices));
         int b=state==PAUSE?1:state==DONE?2:0;
         if((state==READY || state==PAUSE || state==DONE) && b!=previous_button) {
             copy(buttons+4096*b,0x06010000+32*BUTTON,4096);
@@ -509,26 +745,30 @@ static void screens(int state,int area) {
 static void draw(int state,int area,unsigned clean,unsigned ticks,unsigned frame) {
     unsigned phase=sweep_phase(ticks);
     used=0;
-    timer(state==SETUP?(25+bonus())*6*SECOND:state==READY?duration*6:state==DONE?0:duration-ticks);
+    update_crowns(state,frame);
+    if(state==OPTIONS) settings_digits();
+    else if(state==EDIT) editor(frame);
+    else timer(state==SETUP || state==READY?round_seconds()*n_areas()*SECOND:state==DONE?0:duration-ticks);
     if(state==SETUP) {
-        int n=6+bonus();
+        int n=n_bugs();
         for(int i=0;i<n;i++) {
             int tile=BUGS+48*(i%5)+8*(((frame+i*7)>>4)&1);
             sprite(tile,120+(2*i-n+1)*10,131+tri((frame>>1)+i*4,4)/2);
         }
-    } else {
+    } else if(state!=OPTIONS && state!=EDIT) {
         if(state==READY) button(65+tri(frame>>2,4)/2);
         if(state==CHOOSE) selector(area,clean,frame);
         if(state==PAUSE) button(65);
         if(state==DONE) {button(65+tri(frame>>2,4)/2);celebration(frame);}
         // OAM entries with smaller indices cover later entries. Keep a travelling
         // character in front of the handle, even while crossing the midline.
+        if(player>=0) play_loose(player);
         if(action.type) actor(action.src,state,0,frame,0,phase);
         if(state==RUN) scrub(area,phase,frame);
         residents(area,clean,state,frame,ticks);
         if(state!=CHOOSE) {
             for(int a=0;a<6;a++)
-                if(clean&(1u<<a)) sprite(STAR,23+a*38,149);
+                if((clean&(1u<<a)) && teeth_left(a)) sprite(STAR,23+a*38,149);
         }
     }
     for(unsigned j=used;j<128;j++) oam[j].y=0x200;
@@ -538,27 +778,69 @@ static void draw(int state,int area,unsigned clean,unsigned ticks,unsigned frame
     screens(state,area);
     for(int a=0;a<6;a++) {
         int finished=clean&(1u<<a);
-        const u16 *bank=colors+(finished?12:a==area && state!=READY?6:0);
+        int visible=teeth_left(a)>0;
+        const u16 *bank=colors+(finished?12:a==area && (state==CHOOSE || state==RUN || state==PAUSE)?6:0);
         for(int k=0;k<6;k++) BG[1+a*6+k]=bank[k];
         for(unsigned k=0;k<16;k++)
-            BG[37+a*16+k]=colors[18+(finished?1:a==area && k<progress?2:0)];
+            BG[37+a*16+k]=colors[18+(!visible?0:finished?1:a==area && k<progress?2:0)];
     }
     REG(0)=0x1140;
 }
-void game(void) {
-    init();
+static void reset_game(void) {
     rng=night=snacks=focus=anim_clock=0;
+    seconds[0]=25;seconds[1]=2;seconds[2]=5;
     action.type=IDLE;
-    for(int i=0;i<24;i++) kind[i]=0;
+    player=previous_player=-1;playtime=0;edit_pos=5;setting=0;
+    for(int i=0;i<24;i++) {kind[i]=0;dental[i]=FIRM;painted[i]=0;}
     populate(0);
     king=-1;
-    unsigned ticks=0,frame=0,held=0,clean=0,clock=0;
-    int state=READY,area=0;
+}
+static void adjust_time(int pos,int change) {
+    int val=seconds[pos]+change;
+    if(val>=(pos?0:20) && val<=(pos?30:60)) seconds[pos]=val;
+}
+void game(void) {
+    init();
+    copy(background,0x02000000,sizeof(background));
+    reset_game();
+    unsigned ticks=0,frame=0,held=0,clean=0,clock=0,repeat=0;
+    int state=READY,area=0,escaped=0;
     while(1){
         unsigned key=(~REG(0x130))&0x3ff;
         unsigned pressed=key&~held;
+        if(key==held && key&DIRECTIONS) repeat++;else repeat=0;
+        if((state==EDIT || state==OPTIONS) && repeat>=24 && repeat%6==0) pressed|=key&DIRECTIONS;
         held=key;
-        if((state==READY || state==DONE) && (pressed&(START|A|DIRECTIONS))) {
+        if((state==READY || state==SETUP || state==DONE) && (pressed&SELECT)) {
+            origin=state==DONE?SETUP:state;
+            if(state==DONE) {night=snacks=focus=0;clean=0;}
+            state=OPTIONS;setting=0;frame=0;
+            blip(1740,0x17,4);
+        } else if(state==OPTIONS || state==EDIT) {
+            if(pressed&(SELECT|START) || (state==OPTIONS && (pressed&B))) {
+                state=origin;frame=0;
+                if(state==READY) {populate(clock);king=-1;}
+            } else if(state==OPTIONS) {
+                if(pressed&UP) setting=(setting+3)%4;
+                if(pressed&DOWN) setting=(setting+1)%4;
+                if(setting<3) {
+                    if(pressed&LEFT) adjust_time(setting,-1);
+                    if(pressed&RIGHT) adjust_time(setting,1);
+                    if(pressed&A) setting++;
+                } else if(pressed&A) {state=EDIT;frame=0;}
+            } else if(pressed&B) state=OPTIONS;
+            else {
+                if(pressed&UP) edit_pos%=12;
+                if(pressed&DOWN) edit_pos=12+edit_pos%12;
+                if(pressed&(LEFT|RIGHT))
+                    edit_pos=12*(edit_pos/12)+(edit_pos%12+(pressed&LEFT?11:1))%12;
+                if(pressed&A) {
+                    int i=tooth_at(edit_pos);
+                    dental[i]=(dental[i]+1)%3;
+                    blip(1790,0x17,3);
+                }
+            }
+        } else if((state==READY || state==DONE) && (pressed&(START|A|DIRECTIONS))) {
             night=snacks=focus=0;
             ticks=frame=clean=0;
             state=SETUP;
@@ -573,26 +855,39 @@ void game(void) {
             }
             if((pressed&START) || ((pressed&A) && focus)) {
                 populate(clock);
-                area=0;
-                frame=0;
-                state=CHOOSE;
+                area=0;clean=skipped();previous_player=-1;
+                frame=0;escaped=0;
+                if(clean==ALL) {origin=SETUP;state=EDIT;setting=3;clean=0;}
+                else {
+                    while(clean&(1u<<area)) area++;
+                    state=CHOOSE;
+                }
                 blip(1740,0x17,4);
             } else if(pressed&A) focus=1;
         } else if(state==CHOOSE) {
-            if(pressed&B && !clean) {
-                state=SETUP;
-                focus=1;
+            if(pressed&B && clean==skipped()) {
+                state=SETUP;focus=1;player=-1;action.type=IDLE;
             } else {
                 if(pressed&DIRECTIONS) {
                     int next=move_cursor(area,clean,pressed);
-                    if(next!=area) {frame=0;blip(1850,0x17,3);}
+                    if(next!=area) {
+                        if(action.type==FLEE) finish_trip();
+                        player=-1;frame=0;escaped=0;blip(1850,0x17,3);
+                    }
                     area=next;
                 }
+                if(action.type==FLEE && ++action.age>=34) finish_trip();
+                if(!escaped && (frame>=8 || (pressed&A))) {flee(area,clean);escaped=1;}
+                if(!action.type && frame%244==48) {
+                    player=loose_player(area,clean,1,-1);playtime=0;
+                } else if(player>=0 && ++playtime>=192) player=-1;
                 if(pressed&A) {
+                    player=-1;
                     unsigned strength=12;
                     for(int i=4*area;i<4*area+4;i++) {
-                        resistance[i]=kind[i]?strength:12;
-                        if(kind[i]) strength-=2;
+                        int present=kind[i] && !(action.type==FLEE && action.src==i);
+                        resistance[i]=present?strength:12;
+                        if(present) strength-=2;
                     }
                     state=RUN;
                     frame=0;
@@ -600,10 +895,8 @@ void game(void) {
                 }
             }
         } else if(pressed&START) {
-            if(state==RUN) {
-                state=PAUSE;
-                REG(0x80)=0;
-            } else if(state==PAUSE) {
+            if(state==RUN) {state=PAUSE;REG(0x80)=0;}
+            else if(state==PAUSE) {
                 state=RUN;
                 REG(0x80)=0x1166;
                 blip(1750,0x17,5);
@@ -618,7 +911,7 @@ void game(void) {
             if(ticks>=duration) {
                 clean|=1u<<area;
                 ticks=frame=0;
-                action.type=IDLE;
+                action.type=IDLE;player=-1;escaped=0;
                 if(clean==ALL) {
                     state=DONE;
                     blip(1770,0x27,8);
