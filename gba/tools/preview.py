@@ -11,8 +11,9 @@ for lang in ('de','en'):
         while pixels:=raw.read(240*160*4):
             frame=Image.frombytes('RGBA',(240,160),pixels).convert('RGB')
             frames.append(frame.resize((480,320),Image.Resampling.NEAREST))
-    assert len(frames)==515, 'Expected 32-bit libmgba capture'
-    for title,i in [('title',13),('menu',63),('zone',93),('chewing',153),('front',338)]:
+    assert len(frames)==623, 'Expected 32-bit libmgba capture'
+    for title,i in [('title',13),('menu',63),('brushes',90),('zone',123),('chewing',183),('front',368),
+                    ('pause',465),('redo',487)]:
         frames[i].save(docs/f'screenshots/{title}-{lang}.png')
     dest=docs/f'animations/scrubblins-{lang}.gif'
     frames[0].save(dest,save_all=True,append_images=frames[1:],loop=0,

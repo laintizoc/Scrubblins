@@ -23,6 +23,9 @@ build/check: tests/mgba.c build/art.h
 
 check: all build/check
 	build/check $(ROM) /dev/null 0 language
+	build/check $(ROM) /dev/null 0 model
+	build/check $(ROM) /dev/null 1 model
+	build/check $(ROM) /dev/null 2 model
 	build/check $(ROM)
 	build/check $(ROM) /dev/null 5 custom
 	build/check $(ROM) /dev/null 0 ordered

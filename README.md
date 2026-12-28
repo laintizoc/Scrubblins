@@ -19,13 +19,22 @@ Der Timer folgt der emulierten Zeit. Schnellvorlauf verkürzt die Runde.
 | --- | --- |
 | **L** oder **R** | Auf dem Titelbild oder in den Einstellungen zwischen Deutsch und Englisch wechseln |
 | **SELECT** | Einstellungen und Zahnplan öffnen |
-| **Steuerkreuz** | Tageszeit, genaschte Menge und Bereich wählen |
+| **Steuerkreuz** | Tageszeit, genaschte Menge, Zahnbürste und Bereich wählen |
 | **A** | Auswahl bestätigen oder den Countdown vorzeitig beenden |
-| **START** | Starten, beim Putzen pausieren und fortsetzen |
-| **B** | Vor dem ersten Putzen oder in den Einstellungen zurückgehen |
+| **START** | Starten, Pausenmenü öffnen oder fortsetzen |
+| **B** | Zurückgehen oder nach dem letzten Stern einen Bereich erneut öffnen |
 
-Die Bürste fährt zwölfmal über jeden Bereich. Bei den Backenzähnen putzt
-sie zuerst die Kauflächen und dann die Vorderseiten. Bei den Schneidezähnen
+Nach der Naschfrage wählst du die Zahnbürste. **Elektrisch** fährt achtmal,
+**Normal** zwölfmal und **Blitz** 18-mal durch jeden Bereich. Die Putzzeit
+bleibt für alle drei gleich.
+
+![Die drei Bürsten im Auswahlmenü](docs/screenshots/brushes-de.png)
+
+Mit **START** öffnest du beim Auswählen oder Putzen das Pausenmenü.
+**Erneut putzen** gibt einen Stern zurück und öffnet den gewählten Bereich.
+**Hauptmenü** beendet die Runde nach einer Bestätigung.
+
+Bei den Backenzähnen putzt die Bürste zuerst die Kauflächen und dann die Vorderseiten. Bei den Schneidezähnen
 bleibt sie auf der Vorderseite. Über Zahnlücken hebt sie ab, über wackelnde
 Zähne fährt sie besonders sanft.
 

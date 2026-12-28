@@ -8,7 +8,17 @@ typedef unsigned int u32;
 #define BG ((volatile u16*)0x05000000)
 enum { A=1, B=2, SELECT=4, START=8, R_KEY=256, L_KEY=512, RIGHT=16, LEFT=32, UP=64, DOWN=128, DIRECTIONS=240 };
 enum { IDLE, BORE, HOP, CLIMB, DESCEND, REPEL, VAULT, FLEE };
-enum { READY, SETUP, CHOOSE, RUN, PAUSE, DONE, OPTIONS, EDIT };
+enum { READY, SETUP, CHOOSE, RUN, PAUSE, DONE, OPTIONS, EDIT, PICK_BRUSH };
+enum { NORMAL, ELECTRIC, LIGHTNING, BRUSH_COUNT };
+enum { CONTINUE, REDO, QUIT, ASK_QUIT=6, ASK_ZONE=7 };
+static int brush, pause_page, paused_from;
+// Unchanged duration, different travel speeds. Every sweep still covers
+// four positions. The last tooth contact always reaches pure white.
+static const struct { unsigned passes, bite_passes, palette_row, hits[4]; } models[]={
+    {12,4,0, {12,10,8,6}},
+    { 8,2,13,{ 8, 7,6,5}},
+    {18,6,22,{18,15,12,9}},
+};
 enum { FIRM, LOOSE, GAP };
 enum { BUILDER=3, HUNGRY=6, ROLES=6, ROLE_TILES=24 };
 /* One tick is 64 CPU cycles. A frame is exactly 280896 cycles. */
@@ -412,16 +422,16 @@ static void sparkle(unsigned t,int x,int y) {
 }
 // A pass is one continuous trip across all four teeth. The centres are
 // at 512, 1536, 2560 and 3584. The extra space lets the brush turn around.
-enum { PASS=4096, PASSES=12 };
+enum { PASS=4096 };
 static int path_position(unsigned phase) {
     int pos=phase%PASS;
     return (phase/PASS)&1 ? PASS-1-pos : pos;
 }
-// Keep twelve equal-length traversals. Within one traversal a loose tooth
+// Keep equal-length traversals for the selected brush. Within one traversal a loose tooth
 // gets three time units and a normal tooth or gap gets two. Use the same
 // position for contact, foam and the residents' existing hit counter.
 static unsigned sweep_phase(int area,unsigned ticks) {
-    unsigned phase=(ticks*(PASSES*8))/(duration/512);
+    unsigned phase=(ticks*(models[brush].passes*8))/(duration/512);
     int base=area*4,weight=8;
     for(int k=0;k<4;k++) weight+=dental[base+k]==LOOSE;
     if(weight==8 || weight==12) return phase;
@@ -743,7 +753,7 @@ static unsigned contacts(int i,unsigned phase) {
 }
 static unsigned enamel_stage(int i,int state,int area,unsigned clean,unsigned phase) {
     if(dental[i]==GAP) return 0;
-    if(clean&(1u<<(i/4))) return PASSES;
+    if(clean&(1u<<(i/4))) return models[brush].passes;
     if(i/4!=area) return 0;
     if(state==RUN || state==PAUSE) return contacts(i,phase);
     return 0;
@@ -751,10 +761,10 @@ static unsigned enamel_stage(int i,int state,int area,unsigned clean,unsigned ph
 static void set_colours(int state,int area,unsigned clean,unsigned phase) {
     for(int i=0;i<24;i++) {
         unsigned n=enamel_stage(i,state,area,clean,phase);
-        for(int k=0;k<6;k++) BG[1+i*6+k]=shades[n*6+k];
+        for(int k=0;k<6;k++) BG[1+i*6+k]=shades[(models[brush].palette_row+n)*6+k];
         if((state==RUN || state==PAUSE) && area==i/4 && kind[i] && n<resistance[i]){
-            unsigned fade=n*11/(resistance[i]-1);
-            const u16 *bank=fades+((kind[i]-1)*12+fade)*16;
+            unsigned fade=n*17/(resistance[i]-1);
+            const u16 *bank=fades+((kind[i]-1)*18+fade)*16;
             copy(bank,0x05000200+(ROLES+i%4)*32,32);
         }
     }
@@ -763,7 +773,7 @@ static void set_colours(int state,int area,unsigned clean,unsigned phase) {
 // room for all 24 independent enamel palettes.
 static void meters(int state,int area,unsigned clean,unsigned steps) {
     static int previous[6],visible;
-    if(state!=RUN && state!=PAUSE && state!=DONE) {visible=0;return;}
+    if(state!=RUN) {visible=0;return;}
     volatile u16 *tiles=(volatile u16*)0x06000000;
     for(int a=0;a<6;a++) {
         int done=(clean&(1u<<a)) && teeth_left(a);
@@ -809,7 +819,8 @@ static void residents(int area,unsigned clean,int state,unsigned frame,unsigned 
             int centre=512+(i%4)*1024;
             hits=contacts(i,phase);
             if(hits>=resistance[i]){
-                unsigned burst=phase-(resistance[i]*PASS-1-centre);
+                unsigned pass=resistance[i]-1;
+                unsigned burst=phase-(pass*PASS+((pass&1)?PASS-1-centre:centre));
                 if(burst<960) {
                     if(state==RUN && sweep_phase(area,ticks-FRAME)<phase-burst)
                         blip(1870,0x17,3);
@@ -846,11 +857,11 @@ static int gap_arc(int i,int local) {
     if(next && local>800) return ease(local-800,736);
     return 0;
 }
-// The first four passes on a side group follow the biting edge. Roll
+// The first passes on a side group follow the biting edge. Roll
 // around the return stroke, between two contacts, with no extra time.
 static int face_weight(int area,unsigned phase) {
     if(area%3==0) return 256;
-    int delta=(int)phase-4*PASS;
+    int delta=(int)phase-(int)models[brush].bite_passes*PASS;
     return ease(delta+480,960);
 }
 static int face_angle(int area,unsigned phase) {
@@ -1042,7 +1053,8 @@ static void editor(unsigned frame) {
     for(int h=0;h<2;h++) for(int v=0;v<2;v++)
         put(BRACKET,x-10+h*13,y-12+v*17,S8,(h?FLIPX:0)|(v?FLIPY:0));
 }
-static void screens(int state,int area,unsigned phase) {
+static void screens(int state,int area,unsigned phase,unsigned frame) {
+    static int loaded_page;
     static int loaded_angle,mode_row,loaded_language;
     static int prev,day_row,snack_row,previous_button,heading,field;
     if(REG(0)==0x80) {
@@ -1058,11 +1070,14 @@ static void screens(int state,int area,unsigned phase) {
         prev=heading=field=mode_row=previous_button=-1;
         copy(speech[language],0x06010000+32*BAH,SPEECH_SIZE);
     }
-    int title=state==READY?0:state==SETUP?9:state==EDIT?10+dental[tooth_at(edit_pos)]:
+    int title=state==READY?0:(state==SETUP || state==PICK_BRUSH)?9:state==EDIT?10+dental[tooth_at(edit_pos)]:
               state==PAUSE?7:state==DONE?8:area+1;
     if(state==RUN) {
         int angle=face_angle(area,phase);
         title=13+area+(angle>=2?6:0);
+        // The motor alternates the bristle pattern without moving the handle.
+        int bank=brush==ELECTRIC && (frame&4)?BRUSH_COUNT:brush;
+        angle+=5*bank;
         if(loaded_angle!=angle) {
             copy(brushes+angle*3072,0x06010000+32*BRUSH,3072);
             loaded_angle=angle;
@@ -1087,29 +1102,36 @@ static void screens(int state,int area,unsigned phase) {
         copy(data,0x06000000,5760);
         heading=title;
     }
-    if(state==SETUP) {
+    if(state==PAUSE || state==PICK_BRUSH) {
+        int page=state==PAUSE?pause_page:brush;
+        if(prev!=state || loaded_page!=page) {
+            const unsigned char *data=state==PAUSE?pause_menu[language]:brush_menu[language];
+            copy(data+page*240*136,0x06000000+5760,240*136);
+        }
+        loaded_page=page;
+    } else if(state==SETUP) {
         int d=night+2*(focus==0),s=snacks+3*focus;
         if(prev!=SETUP || day_row!=d)
             copy(day_options[language]+d*9600,0x06000000+240*24,9600);
         if(prev!=SETUP || snack_row!=s) {
             copy(snack_options[language]+s*13440,0x06000000+240*64,13440);
-            copy(setup_help[language]+focus*3840,0x06000000+240*144,3840);
+            copy(setup_help[language],0x06000000+240*144,3840);
         }
         if(prev!=SETUP) copy(parade,0x06000000+240*120,5760);
         day_row=d;
         snack_row=s;
     } else {
-        if(prev==SETUP || prev==OPTIONS) {
+        if(prev==SETUP || prev==OPTIONS || prev==PAUSE || prev==PICK_BRUSH) {
             copy(MOUTH+2880,0x06000000+5760,240*120);
             copy(night?evening:palette,0x05000000,sizeof(palette));
         } else if(dirty) refresh_crowns();
         if(prev!=state) {
             const unsigned char *footer=state==CHOOSE?(zone_mode==MANUAL?choices[language]:auto_hint[language]):state==READY?start_hint[language]:
-                                        state==EDIT?edit_hint[language]:background+240*144;
+                                        state==EDIT?edit_hint[language]:state==DONE?done_hint[language]:background+240*144;
             copy(footer,0x06000000+240*144,CHOICES_SIZE);
         }
-        int b=state==PAUSE?1:state==DONE?2:0;
-        if((state==READY || state==PAUSE || state==DONE) && b!=previous_button) {
+        int b=state==DONE?2:0;
+        if((state==READY || state==DONE) && b!=previous_button) {
             copy(buttons[language]+4096*b,0x06010000+32*BUTTON,4096);
             previous_button=b;
         }
@@ -1123,21 +1145,21 @@ static void draw(int state,int area,unsigned clean,unsigned ticks,unsigned frame
     update_crowns(state,frame);
     if(state==OPTIONS) settings_digits();
     else if(state==EDIT) editor(frame);
-    else timer(state==SETUP || state==READY?round_seconds()*n_areas()*SECOND:state==DONE?0:duration-ticks);
+    else if(state==SETUP || state==PICK_BRUSH || state==READY) timer(round_seconds()*n_areas()*SECOND);
+    else timer(state==DONE || (state==PAUSE && paused_from==DONE)?0:duration-ticks);
     if(state==SETUP) {
         int n=n_bugs();
         for(int i=0;i<n;i++) {
             int tile=BUGS+ROLE_TILES*(i%ROLES)+4*(((frame+i*7)>>5)&1);
             sprite(tile,120+(2*i-n+1)*10,131+tri((frame>>2)+i*4,4)/2);
         }
-    } else if(state!=OPTIONS && state!=EDIT) {
+    } else if(state!=OPTIONS && state!=EDIT && state!=PAUSE && state!=PICK_BRUSH) {
         if(state==READY) button(65+tri(frame>>3,4)/2);
         if(state==CHOOSE) selector(area,clean,frame);
-        if(state==PAUSE) button(65);
         if(state==DONE) {button(65+tri(frame>>3,4)/2);celebration(frame/2);}
         // OAM entries with smaller indices cover later entries. Keep a travelling
         // character in front of the handle, even while crossing the midline.
-        if(state==RUN || state==PAUSE) {
+        if(state==RUN) {
             roadworks(area);
             for(int k=0;k<2;k++) {
                 int i=fence[k].worker;
@@ -1151,21 +1173,21 @@ static void draw(int state,int area,unsigned clean,unsigned ticks,unsigned frame
         residents(area,clean,state,frame,ticks,phase);
         if(state!=CHOOSE) {
             for(int a=0;a<6;a++)
-                if((clean&(1u<<a)) && teeth_left(a)) sprite(STAR,23+a*38,149);
+                if((clean&(1u<<a)) && teeth_left(a)) sprite(STAR,23+a*38,state==DONE?132:149);
         }
     }
     for(unsigned j=used;j<128;j++) oam[j].y=0x200;
     unsigned progress=ticks*16/duration;
     vblank();
     copy(oam,0x07000000,sizeof(oam));
-    screens(state,area,phase);
+    screens(state,area,phase,frame);
     set_colours(state,area,clean,phase);
     meters(state,area,clean,progress);
     REG(0)=0x1140;
 }
 static void reset_game(void) {
     rng=night=snacks=focus=anim_clock=0;
-    zone_mode=MANUAL;language=0;
+    zone_mode=MANUAL;language=0;brush=NORMAL;
     seconds[0]=25;seconds[1]=2;seconds[2]=5;
     action.type=IDLE;
     reset_props();
@@ -1179,6 +1201,55 @@ static void adjust_time(int pos,int change) {
     int val=seconds[pos]+change;
     if(val>=(pos?0:20) && val<=(pos?30:60)) seconds[pos]=val;
 }
+// Pause pages 3 and 5 skip the disabled middle item. Skipped zones
+// use the same bit mask as finished ones but never grant a star.
+static int finished_zone(unsigned earned,int current,int direction) {
+    for(int k=0;k<6;k++) {
+        current=(current+direction+6)%6;
+        if(earned&(1u<<current)) return current;
+    }
+    return -1;
+}
+static void pause_game(int from,unsigned clean) {
+    paused_from=from;
+    unsigned earned=clean&~skipped();
+    pause_page=from==DONE?ASK_ZONE+finished_zone(earned,5,1):earned?CONTINUE:3;
+    REG(0x80)=0;
+}
+static int pause_input(unsigned pressed,unsigned *clean,int *area) {
+    unsigned earned=*clean&~skipped();
+    int direction=(pressed&(UP|LEFT))?-1:1;
+    if(pressed&START) return paused_from;
+    if(pause_page<ASK_QUIT) {
+        if(pressed&B) return paused_from;
+        if(pressed&DIRECTIONS) {
+            int row=pause_page%3;
+            do row=(row+direction+3)%3; while(!earned && row==REDO);
+            pause_page=row+(earned?0:3);
+        } else if(pressed&A) {
+            switch(pause_page%3) {
+                case CONTINUE:return paused_from;
+                case REDO:pause_page=ASK_ZONE+finished_zone(earned,5,1);break;
+                case QUIT:pause_page=ASK_QUIT;break;
+            }
+        }
+    } else if(pressed&B) {
+        if(paused_from==DONE) return DONE;
+        pause_page=(pause_page==ASK_QUIT?QUIT:REDO)+(earned?0:3);
+    } else if(pause_page==ASK_QUIT) {
+        if(pressed&A) return SETUP;
+    } else if(pressed&DIRECTIONS) {
+        pause_page=ASK_ZONE+finished_zone(earned,pause_page-ASK_ZONE,direction);
+    } else if(pressed&A) {
+        int a=pause_page-ASK_ZONE;
+        // The residents and food still belong to their original teeth.
+        // Remove only this star. Keep the current timer and animations.
+        *clean&=~(1u<<a);
+        if(paused_from==DONE) {*area=a;return CHOOSE;}
+        return paused_from;
+    }
+    return PAUSE;
+}
 void game(void) {
     init();
     copy(background,0x02000000,sizeof(background));
@@ -1191,10 +1262,27 @@ void game(void) {
         if(key==held && key&DIRECTIONS) repeat++;else repeat=0;
         if((state==EDIT || state==OPTIONS) && repeat>=24 && repeat%6==0) pressed|=key&DIRECTIONS;
         held=key;
-        if((state==READY || state==OPTIONS) && (pressed&(L_KEY|R_KEY))) {
+        int start_round=(state==SETUP && (pressed&START)) ||
+                        (state==PICK_BRUSH && (pressed&(A|START)) && !(pressed&B));
+        if(state==PAUSE) {
+            state=pause_input(pressed,&clean,&area);
+            if(state!=PAUSE) REG(0x80)=0x1166;
+            if(state==SETUP) {
+                ticks=clean=frame=escaped=0;
+                action.type=IDLE;player=previous_player=-1;king=-1;
+                reset_props();
+                focus=night=snacks=0;
+            } else if(paused_from==DONE && state==CHOOSE) {
+                ticks=frame=escaped=0;
+            }
+        } else if(((state==RUN || state==CHOOSE) && (pressed&START)) ||
+                  (state==DONE && (pressed&B))) {
+            pause_game(state,clean);
+            state=PAUSE;
+        } else if((state==READY || state==OPTIONS) && (pressed&(L_KEY|R_KEY))) {
             language^=1;
             blip(1740,0x17,4);
-        } else if((state==READY || state==SETUP || state==DONE) && (pressed&SELECT)) {
+        } else if((state==READY || state==SETUP || state==PICK_BRUSH || state==DONE) && (pressed&SELECT)) {
             origin=state==DONE?SETUP:state;
             if(state==DONE) {night=snacks=focus=0;clean=0;}
             state=OPTIONS;setting=0;frame=0;
@@ -1231,6 +1319,12 @@ void game(void) {
             ticks=frame=clean=0;
             state=SETUP;
             blip(1740,0x17,4);
+        } else if(state==PICK_BRUSH) {
+            if(pressed&B) {state=SETUP;focus=1;}
+            else if(pressed&DIRECTIONS) {
+                brush=(brush+((pressed&(LEFT|UP))?BRUSH_COUNT-1:1))%BRUSH_COUNT;
+                blip(1740,0x17,4);
+            }
         } else if(state==SETUP) {
             if(pressed&(UP|B)) focus=0;
             if(pressed&DOWN) focus=1;
@@ -1239,17 +1333,10 @@ void game(void) {
                 else snacks=(snacks+((pressed&LEFT)?2:1))%3;
                 blip(1790,0x17,3);
             }
-            if((pressed&START) || ((pressed&A) && focus)) {
-                populate(clock);
-                area=0;clean=skipped();previous_player=-1;
-                frame=0;escaped=0;
-                if(clean==ALL) {origin=SETUP;state=EDIT;setting=3;clean=0;}
-                else {
-                    area=next_area(-1,clean);
-                    state=CHOOSE;
-                }
-                blip(1740,0x17,4);
-            } else if(pressed&A) focus=1;
+            if(pressed&A) {
+                if(focus) state=PICK_BRUSH;
+                else focus=1;
+            }
         } else if(state==CHOOSE) {
             if(pressed&B && clean==skipped()) {
                 state=SETUP;focus=1;player=-1;action.type=IDLE;
@@ -1270,11 +1357,10 @@ void game(void) {
                 } else if(player>=0 && frame%3!=2 && ++playtime>=192) player=-1;
                 if((pressed&A) || (zone_mode!=MANUAL && frame>=PREVIEW)) {
                     player=-1;
-                    unsigned strength=12;
+                    unsigned occupied=0;
                     for(int i=4*area;i<4*area+4;i++) {
                         int present=kind[i] && !(action.type==FLEE && action.src==i);
-                        resistance[i]=present?strength:12;
-                        if(present) strength-=2;
+                        resistance[i]=present?models[brush].hits[occupied++]:models[brush].passes;
                     }
                     reset_props();
                     state=RUN;
@@ -1282,13 +1368,17 @@ void game(void) {
                     blip(1750,0x17,5);
                 }
             }
-        } else if(pressed&START) {
-            if(state==RUN) {state=PAUSE;REG(0x80)=0;}
-            else if(state==PAUSE) {
-                state=RUN;
-                REG(0x80)=0x1166;
-                blip(1750,0x17,5);
+        }
+        if(start_round && (state==SETUP || state==PICK_BRUSH)) {
+            populate(clock);
+            area=0;clean=skipped();previous_player=-1;
+            frame=0;escaped=0;
+            if(clean==ALL) {origin=SETUP;state=EDIT;setting=3;clean=0;}
+            else {
+                area=next_area(-1,clean);
+                state=CHOOSE;
             }
+            blip(1740,0x17,4);
         }
         if(state==RUN && frame%3!=2) animate(area,clean,frame-frame/3);
         draw(state,area,clean,ticks,frame);

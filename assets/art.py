@@ -275,11 +275,13 @@ for index,title in enumerate([T['title'],*T['areas'],T['pause'],T['complete']]):
     headers.extend(tiles(im))
 array('headers',headers)
 shades=[]
-for step in range(13):
-    for before,after in zip(enamel,clean):
-        a,b=bytes.fromhex(before),bytes.fromhex(after)
-        shades.append(rgb(bytes(round(x+(y-x)*step/12) for x,y in zip(a,b)).hex()))
-assert len(set(tuple(shades[i:i+6]) for i in range(0,78,6)))==13
+for passes in (12,8,18):
+    for step in range(passes+1):
+        for before,after in zip(enamel,clean):
+            a,b=bytes.fromhex(before),bytes.fromhex(after)
+            shades.append(rgb(bytes(round(x+(y-x)*step/passes) for x,y in zip(a,b)).hex()))
+    group=shades[-6*(passes+1):]
+    assert len(set(tuple(group[i:i+6]) for i in range(0,len(group),6)))==passes+1
 array('shades',shades,2)
 sprites=bytearray()
 sprite_offsets={}
@@ -438,7 +440,7 @@ def pale(hexcode,step):
     if hexcode in ('000000',ink,white): return rgb(hexcode)
     channels=bytes.fromhex(hexcode)
     grey=round(sum(channels)/3*0.25+255*0.75)
-    return rgb(bytes(round(v+(grey-v)*step/12) for v in channels).hex())
+    return rgb(bytes(round(v+(grey-v)*step*11/(17*12)) for v in channels).hex())
 fades=[]
 original=bytes(sprites[sprite_offsets['BUGS']:])
 del sprites[sprite_offsets['BUGS']:]
@@ -446,7 +448,7 @@ for role in range(len(hues)):
     base_offset=role*6*256
     cols=[0]+sorted(set(original[base_offset:base_offset+6*256])-{0})
     assert len(cols)<=16
-    for level in range(12):
+    for level in range(18):
         fades.extend([pale(pal[i],level) for i in cols]+[0]*(16-len(cols)))
     for pose in range(6):
         start=base_offset+pose*256
@@ -502,16 +504,18 @@ im=whole.crop((0,0,64,32));save('BRUSH')
 im=whole.crop((64,0,96,32));save('HANDLE')
 # The handle tilts out of the way as the bristles roll onto the face of
 # the tooth. ROM stores the five angles. Only one occupies OBJ RAM.
+normal=[whole]
 brushes=bytearray(sprites[sprite_offsets['BRUSH']:])
+def shaft(x):
+    return 16+round(angle*(min(77,max(15,x))-44)/slope)
+def bar(x0,x1,y0,y1,c,r=0):
+    for x in range(x0,x1+1):
+        bevel=max(0,r-min(x-x0,x1-x))
+        bevel=(bevel*bevel+r)//(r+1)
+        box(x,shaft(x)+y0+bevel,x,shaft(x)+y1-bevel,c)
+slope=16
 for angle in range(1,5):
     canvas(96,32)
-    def shaft(x):
-        return 16+round(angle*(min(77,max(15,x))-44)/16)
-    def bar(x0,x1,y0,y1,c,r=0):
-        for x in range(x0,x1+1):
-            bevel=max(0,r-min(x-x0,x1-x))
-            bevel=(bevel*bevel+r)//(r+1)
-            box(x,shaft(x)+y0+bevel,x,shaft(x)+y1-bevel,c)
     bar(5,74,-5,5,ink,4)
     bar(6,73,-4,4,sea,3)
     bar(6,72,-4,2,aqua,3)
@@ -545,8 +549,66 @@ for angle in range(1,5):
         for x,y in [(2,8),(5,4),(20,4),(23,11)]:
             oval(x-2,y-2,x+2,y+2,sea)
             oval(x-1,y-1,x+1,y+1,white)
+    normal.append(im)
     brushes.extend(tiles(im.crop((0,0,64,32))))
     brushes.extend(tiles(im.crop((64,0,96,32))))
+# All heads share the contact point at x=13. Keep the 64+32 split so
+# changing the model or the motor phase needs no extra object memory.
+def alternate_brush(angle,electric,pulse=0):
+    global im,d
+    canvas(96,32)
+    if electric:
+        # White motor housing, blue rubber grip, recessed power switch.
+        bar(13,50,-3,3,ink,2)
+        bar(14,49,-2,2,'68bfea',1)
+        bar(15,48,-2,0,white)
+        bar(33,93,-10,10,ink,9)
+        bar(34,92,-9,9,sea,8)
+        bar(35,91,-9,7,'68bfea',7)
+        bar(35,90,-9,5,white,7)
+        bar(60,90,-6,6,sea,5)
+        bar(61,89,-6,4,'448bf7',5)
+        bar(64,85,-5,-4,'79dfff')
+        for x in range(68,86,4):
+            line([(x,shaft(x)-1),(x-2,shaft(x)+3)],navy)
+        x,y=48,shaft(48)
+        oval(x-6,y-6,x+6,y+6,ink)
+        oval(x-5,y-5,x+5,y+5,sea)
+        oval(x-3,y-3,x+3,y+3,aqua)
+        oval(x-2,y-2,x+2,y+2,sea)
+        box(x-1,y-4,x+1,y-1,sea)
+        box(x,y-4,x,y,white)
+        # Circular brush with oscillating bristle clusters.
+        cy=13-angle//2
+        for radius,c in [(11,ink),(10,sea),(9,white),(7,'68bfea'),(5,aqua),(3,white)]:
+            oval(13-radius,cy-radius,13+radius,cy+radius,c)
+        for dx,dy in ([(0,-7),(7,0),(0,7),(-7,0)] if pulse else [(5,5),(-5,5),(5,-5),(-5,-5)]):
+            oval(12+dx,cy-1+dy,14+dx,cy+1+dy,sea)
+        if pulse:glint(27,cy-6,3,white)
+    else:
+        im=normal[angle].copy()
+        d=ImageDraw.Draw(im)
+        bar(35,90,-7,7,ink,6)
+        bar(36,89,-6,6,'c53060',5)
+        bar(37,88,-6,4,'a580ff',4)
+        bar(40,84,-5,-4,white)
+        bar(46,77,-6,6,ink,3)
+        # Long lightning silhouette aligned with the sloping handle.
+        poly([(x,shaft(x)+y) for x,y in [(51,1),(60,-5),(67,-5),(61,-1),
+             (73,-1),(57,5),(61,1)]],sun)
+        for x in (41,82):
+            oval(x-2,shaft(x)-2,x+2,shaft(x)+2,ink)
+            p(x,shaft(x),white)
+    brushes.extend(tiles(im.crop((0,0,64,32))))
+    brushes.extend(tiles(im.crop((64,0,96,32))))
+    return im
+
+models=[normal[0]]
+for electric,pulse in [(True,0),(False,0),(True,1)]:
+    slope=27 if electric else 16
+    for angle in range(5):
+        picture=alternate_brush(angle,electric,pulse)
+        if not angle and not pulse: models.append(picture)
 array('brushes',brushes)
 canvas(16,16)
 for x in [3,10]:
@@ -891,7 +953,7 @@ array('snack_options',sweets)
 stripe(24)
 array('parade',tiles(im))
 help_rows=[]
-for txt in T['continue']:
+for txt in T['continue'][:1]:
     canvas(240,16)
     box(0,0,239,15,navy)
     box(19,1,24,13,white,1)
@@ -956,6 +1018,65 @@ box(0,23,239,23,sea)
 badge(86,5,45,'SELECT')
 caption(185,7,T['options'],white)
 array('setup_title',tiles(im))
+def menu_footer(left,right):
+    box(0,116,239,135,navy)
+    badge(13,119,16,'B')
+    caption(68,121,left,white)
+    badge(144,119,16,'A',sun)
+    caption(193,121,right,white)
+
+brush_menu=[]
+for active in range(3):
+    stripe(136)
+    caption(120,1,T['brush_title'],white)
+    for k,title in enumerate(T['brush_names']):
+        y=14+33*k
+        c=card(8,y,223,29,active==k,True)
+        pic=models[k]
+        im.paste(pic,(19,y),Image.frombytes('L',pic.size,pic.tobytes()).point(lambda i:255 if i else 0))
+        caption(167,y+5,title,c)
+        text=T['speeds'][k]
+        label(167-width(text,1)//2,y+18,text,c if active==k else aqua,1)
+        if active==k:poly([(12,y+9),(18,y+15),(12,y+21)],navy)
+    menu_footer(T['back'],T['continue'][1])
+    brush_menu.extend(tiles(im))
+array('brush_menu',brush_menu)
+
+# Rows 0..2 are the main menu, 3..5 have no earned stars yet.
+# Row 6 confirms a reset, 7..12 confirm a particular finished area.
+pause_menu=[]
+for page in range(13):
+    stripe(136)
+    if page<6:
+        for k,title in enumerate(T['pause_items']):
+            y=6+36*k
+            disabled=page>=3 and k==1
+            c=card(14,y,211,30,page%3==k,True)
+            if disabled: title,c=T['no_stars'],'8ea4cd'
+            caption(120,y+10,title,c)
+            if page%3==k:poly([(25,y+9),(32,y+15),(25,y+21)],navy)
+        menu_footer(T['back'],T['choose'])
+    else:
+        reset=page==6
+        caption(120,13,T['quit_question' if reset else 'open_area'],white)
+        c=card(15,37,209,37,True,True)
+        caption(120,50,T['pause_items'][2] if reset else T['areas'][page-7],c)
+        if not reset:
+            for direction in [-1,1]:
+                x=120+direction*91
+                poly([(x+4*direction,55),(x-3*direction,49),(x-3*direction,61)],navy)
+        note=T['quit_info' if reset else 'open_info']
+        label(120-width(note,1)//2,91,note,sun,1)
+        menu_footer(T['back'],T['yes'])
+    pause_menu.extend(tiles(im))
+array('pause_menu',pause_menu)
+canvas(240,16)
+box(0,0,239,15,navy)
+badge(9,1,16,'B')
+caption(64,3,T['again'],white)
+badge(126,1,44,'START',sun)
+caption(202,3,T['buttons'][2],white)
+array('done_hint',tiles(im))
 options=[]
 for active in range(5):
     stripe(160)
@@ -1102,7 +1223,7 @@ save('DOT')
 
 obj=[rgb(c) for c in pal]
 for role in range(len(hues)):
-    obj[role*16:role*16+16]=fades[role*192:role*192+16]
+    obj[role*16:role*16+16]=fades[role*288:role*288+16]
 array('objects',obj,2)
 # Twilight palette for the sky, independent of the enamel and the characters.
 twilight={'54e5e9':'56458c','60e9ec':'655599','96f9ff':'9a9ee6','48d9ec':'8274ca',

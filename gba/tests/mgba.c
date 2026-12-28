@@ -83,10 +83,10 @@ static void check_resident_palette(int sprite,int tile,int area) {
     assert(bank<10 && area>=0);
     int slot=area*4+bank-6;
     int stage=tooth_stage(slot);
-    for(int n=0;n<12;n++) {
+    for(int n=0;n<18;n++) {
         int ok=1;
         for(int k=0;k<16;k++)
-            if(gba->busRead16(gba,0x05000200+32*bank+2*k)!=fades[192*id+16*n+k]) {
+            if(gba->busRead16(gba,0x05000200+32*bank+2*k)!=fades[288*id+16*n+k]) {
                 ok=0;break;
             }
         if(ok) {
@@ -213,7 +213,7 @@ static void check_language(void) {
     check_tiles(0x06000000,surface_labels[1]+6*5760,5760);
     run(6,8);run(10,0);
     check_tiles(0x06000000,headers[1]+7*5760,5760);
-    check_tiles(0x06010000+32*BUTTON,buttons[1]+4096,4096);
+    check_tiles(0x06000000+5760,pause_menu[1]+3*240*136,240*136);
     puts("DE/EN title, speech, settings, setup, selection, brush and pause passed.");
 }
 // Record actual game frames at one third of the video refresh rate.
@@ -224,11 +224,17 @@ static void preview(int english) {
     show(6,8);show(66,0);
     show(6,1);show(12,0);
     show(6,16);show(42,0);
-    show(6,1);show(9,0);
+    show(6,1);show(93,0); // brush choices
+    show(6,1);
     show(6,32);show(90,0);
     show(6,1);show(834,0);
     run(810,0);
     show(75,0);
+    show(6,8);show(30,0); // pause between zones
+    show(6,128);show(54,0);
+    show(6,1);show(84,0); // show the earned star, cancel with B
+    show(6,2);show(12,0);
+    show(6,8);show(24,0);
     show(6,1);show(285,0);
 }
 static void check_automatic(int random_order) {
@@ -280,6 +286,70 @@ static void check_automatic(int random_order) {
     run(6,1);
     assert(count(BRUSH,HANDLE)==1 && clock_seconds()==25);
 }
+static void tap(int key) {
+    run(4,key);run(6,0);
+}
+static void check_pause(int page) {
+    assert(header()==7 && !count(BRUSH,HANDLE));
+    check_tiles(0x06000000+5760,pause_menu[language]+page*240*136,240*136);
+    capture();
+}
+// Exercise the actual menu and count contacts from VRAM, not from game.c.
+static void check_model(int model) {
+    int passes=(int[]){12,8,18}[model], base=(int[]){0,13,22}[model];
+    run(60,0);
+    tap(8);tap(1);tap(1);
+    for(int k=0;k<model;k++) tap(128);
+    check_tiles(0x06000000+5760,brush_menu[language]+model*240*136,240*136);
+    capture();
+    tap(2);
+    assert(count(BUGS,SHINE)==6);
+    tap(1);tap(1);
+    menu(0,0,25);
+    tap(32);menu(1,0,25);
+    tap(8);check_pause(3);tap(128);check_pause(5);
+    tap(1);check_pause(6);tap(2);tap(2);
+    menu(1,0,25);
+    int wait=0,frames=0,hit[4]={0};
+    while(!count(BRUSH,HANDLE)) {run(1,1);assert(++wait<8);}
+    while(count(BRUSH,HANDLE)) {
+        if(frames%3==0) capture();
+        if(frames==10 || frames==1000) {
+            assert(header()==2 && surface==(frames==1000));
+            int bank=model==1 && (frames&4)?3:model;
+            check_tiles(0x06010000+32*BRUSH,brushes+(bank*5+4*surface)*3072,3072);
+        }
+        for(int j=0;j<4;j++) {
+            int addr=0x05000000+2*(1+(4+j)*6);
+            const unsigned short *expected=shades+(base+hit[j])*6;
+            for(int i=0;i<6;i++) if(gba->busRead16(gba,addr+2*i)!=expected[i]) {
+                assert(++hit[j]<=passes);
+                expected+=6;
+                break;
+            }
+            for(int i=0;i<6;i++) assert(gba->busRead16(gba,addr+2*i)==expected[i]);
+        }
+        run(1,0);assert(++frames<=1494);
+    }
+    assert(frames==1494);
+    for(int j=0;j<4;j++) assert(hit[j]==passes);
+    menu(2,2,25);
+    tap(1);run(200,0);tap(8);check_pause(0);
+    int remaining=clock_seconds();
+    tap(128);check_pause(1);tap(1);check_pause(8);
+    tap(16);check_pause(8); // only one earned star
+    tap(1);
+    assert(count(STAR,CONFETTI)==0 && count(BRUSH,HANDLE)==1);
+    assert(header()==3 && clock_seconds()==remaining);
+    for(int j=4;j<8;j++) assert(tooth_stage(j)==0);
+    tap(8);check_pause(3);tap(64);tap(1);check_pause(6);
+    tap(1);
+    assert(count(BUGS,SHINE)==6 && clock_seconds()==150);
+    tap(1);tap(1);
+    check_tiles(0x06000000+5760,brush_menu[language]+model*240*136,240*136);
+    tap(1);menu(0,0,25);
+    printf("Brush %d: %d contacts per tooth in %d frames. Reopen, resume and reset passed.\n",model,passes,frames);
+}
 int main(int argc,char **argv){
     assert(argc>=2);
     struct mStandardLogger logger;
@@ -299,8 +369,9 @@ int main(int argc,char **argv){
         recording=fopen(argv[2],"wb");
         assert(recording);
     }
-    if(argc>4 && (!strcmp(argv[4],"language") || !strcmp(argv[4],"preview"))) {
-        if(!strcmp(argv[4],"language")) check_language();
+    if(argc>4 && (!strcmp(argv[4],"model") || !strcmp(argv[4],"language") || !strcmp(argv[4],"preview"))) {
+        if(!strcmp(argv[4],"model")) check_model(atoi(argv[3]));
+        else if(!strcmp(argv[4],"language")) check_language();
         else preview(atoi(argv[3]));
         fclose(recording);
         gba->deinit(gba);mLogFilterDeinit(&filter);
@@ -352,7 +423,9 @@ int main(int argc,char **argv){
     show(6,1);show(18,0);
     for(int i=0;i<level/2;i++) {show(6,16);show(30,0);}
     assert(clock_seconds()==seconds*6 && count(BUGS,SHINE)==6+strength);
-    show(6,1);show(36,0);
+    show(6,1);show(15,0);
+    check_tiles(0x06000000+5760,brush_menu[0],240*136);
+    show(6,1);show(15,0);
     menu(0,0,seconds);
     assert(resident_count(0,-1,NULL)==6+strength && count(HOLE,BUGS)==0);
     const int route[]={1,5,2,4,3,0}, keys[]={32,128,16,32,128,0};
@@ -442,11 +515,17 @@ int main(int argc,char **argv){
     printf("Fence %d, eating %d\n",barriers,bites);
     printf("Drill %d, holes %d, ladders %d, ropes %d, refusals %d\n",drills,holes,climbs,ropes,refusals);
     printf("Resident fade mask: %x\n",fade_mask);
-    assert(fade_mask==0xfff);
+    for(int i=0;i<12;i++) assert(fade_mask&(1<<(i*17/11)));
     assert(header()==8 && count(STAR,CONFETTI)==6 && !resident_count(63,-1,NULL));
     check_highlight(-1,63);
     assert(clock_seconds()==0);
     show(45,0);
+    tap(2);check_pause(7);tap(16);check_pause(8);
+    tap(2);assert(header()==8 && count(STAR,CONFETTI)==6);
+    tap(2);tap(16);tap(1);
+    menu(1,61,seconds);
+    tap(1);run(seconds*60,0);
+    assert(header()==8 && count(STAR,CONFETTI)==6);
     run(12,8);
     assert(clock_seconds()==(custom?156:150) && count(BUGS,SHINE)==6);
     if(recording) fclose(recording);

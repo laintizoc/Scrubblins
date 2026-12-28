@@ -134,14 +134,14 @@ static void check_specials(void) {
     reset_game();
 }
 
-static void check_soft_brushing(void) {
-    reset_game();
+static void check_brush_layouts(void) {
+    unsigned passes=models[brush].passes,turn=models[brush].bite_passes*PASS;
     for(int a=0;a<6;a++) for(int layout=0;layout<80;layout++) {
         int base=a*4,bits=layout;
         for(int k=0;k<4;k++,bits/=3) {
             dental[base+k]=bits%3;
             kind[base+k]=dental[base+k]==GAP?0:3;
-            resistance[base+k]=12;
+            resistance[base+k]=passes;
         }
         // Every combination of four teeth except the all-gap region (skipped).
         duration=20*SECOND;
@@ -149,11 +149,11 @@ static void check_soft_brushing(void) {
         unsigned old=0;
         for(unsigned t=0;t<duration;t+=FRAME) {
             unsigned phase=sweep_phase(a,t);
-            assert(phase>=old && phase<12*PASS);
+            assert(phase>=old && phase<passes*PASS);
             int brush_angle=face_angle(a,phase);
             assert(brush_angle>=0 && brush_angle<=4);
-            if(a%3==0 || phase>=4*PASS+480) assert(brush_angle==4);
-            else if(phase<=4*PASS-480) assert(brush_angle==0);
+            if(a%3==0 || phase>=turn+480) assert(brush_angle==4);
+            else if(phase<=turn-480) assert(brush_angle==0);
             old=phase;
             int pos=path_position(phase),i=base+pos/1024,u=pos%1024;
             int down=a<3?1:-1;
@@ -179,7 +179,7 @@ static void check_soft_brushing(void) {
                 }
             } else assert(!angle && used==5);
         }
-        assert(sweep_phase(a,duration)==12*PASS);
+        assert(sweep_phase(a,duration)==passes*PASS);
         for(int k=0;k<4;k++) if(dental[base+k]==LOOSE) {
             assert(angles[k]==31);
             for(int j=0;j<4;j++) if(dental[base+j]!=LOOSE)
@@ -188,8 +188,12 @@ static void check_soft_brushing(void) {
         contact(CHOOSE,a,0);
         assert(brush_tooth==-1);
     }
+}
+static void check_soft_brushing(void) {
     reset_game();
-    puts("Soft strokes, tilt, arc and timing passed for 480 regional layouts.");
+    for(brush=0;brush<BRUSH_COUNT;brush++) check_brush_layouts();
+    reset_game();
+    puts("Soft strokes, tilt, arc and timing passed for all 3 brushes and 480 regional layouts.");
 }
 
 static void check_builders_and_meals(void) {

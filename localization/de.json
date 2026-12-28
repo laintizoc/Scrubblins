@@ -26,5 +26,16 @@
   "surfaces": ["KAUFLÄCHEN", "VORDERSEITEN"],
   "states": ["FEST", "WACKELT", "LÜCKE"],
   "chart": "ZAHNPLAN",
-  "change": "ÄNDERN"
+  "change": "ÄNDERN",
+  "brush_title": "ZAHNBÜRSTE",
+  "brush_names": ["NORMAL", "ELEKTRISCH", "BLITZ"],
+  "speeds": ["MITTEL", "LANGSAM", "SCHNELL"],
+  "pause_items": ["WEITER", "ERNEUT PUTZEN", "HAUPTMENÜ"],
+  "no_stars": "NOCH KEIN STERN",
+  "quit_question": "RUNDE BEENDEN?",
+  "quit_info": "ALLE STERNE GEHEN VERLOREN",
+  "open_area": "BEREICH WIEDER ÖFFNEN?",
+  "open_info": "DIESER STERN GEHT ZURÜCK",
+  "yes": "JA",
+  "again": "ERNEUT"
 }

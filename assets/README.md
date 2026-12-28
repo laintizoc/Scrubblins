@@ -6,7 +6,7 @@ im Projektstamm exportierst du die folgenden PNGs und JSON-Dateien neu. Der
 ROM-Build liest die Zeichenroutinen direkt. Änderungen an den exportierten PNGs
 allein erscheinen deshalb nicht im Spiel und werden beim Export überschrieben.
 
-![Figuren und Posen](characters/bugs.png) ![Fünf Bürstenwinkel](sprites/brushes.png)
+![Figuren und Posen](characters/bugs.png) ![Bürstenmodelle und Winkel](sprites/brushes.png)
 
 | Ordner | Inhalt |
 | --- | --- |
@@ -44,7 +44,9 @@ von Rosa und Mampf liegen separat in `sway.png` und `bite.png`.
 [teeth.png](sprites/teeth.png) enthält 24 Reihen zu je sieben Feldern à 24 × 32
 Pixel. Die Spalten zeigen fest, Lücke und fünf Neigungen. Die Reihen folgen
 der Spiellogik, erst oben und dann unten, jeweils vorne, links, rechts.
-[brushes.png](sprites/brushes.png) enthält fünf Bilder à 96 × 32 Pixel.
+[brushes.png](sprites/brushes.png) enthält vier Gruppen mit je fünf Winkeln à
+96 × 32 Pixel. Auf die normale Bürste folgen die elektrische Bürste,
+die Blitzbürste und die zweite Borstenstellung der elektrischen Bürste.
 Die Spielbewegungen, Spiegelungen und zeitliche Abfolge stehen in
 [game.c](../gba/src/game.c).
 

@@ -6,12 +6,14 @@ import runpy
 
 ROOT = Path(__file__).resolve().parent
 LANGS = ('de', 'en')
-UI = {'choices', 'headers', 'buttons', 'day_options', 'snack_options', 'setup_help',
+UI = {'brush_menu', 'pause_menu', 'done_hint', 'choices', 'headers', 'buttons', 'day_options', 'snack_options', 'setup_help',
       'start_hint', 'setup_title', 'settings', 'mode_rows', 'auto_hint', 'surface_labels',
       'edit_titles', 'edit_hint', 'speech'}
-LENGTHS = dict(areas=6, buttons=3, day=2, snacks=3, modes=3, surfaces=2, states=3,
+LENGTHS = dict(brush_names=3, speeds=3, pause_items=3, areas=6, buttons=3, day=2, snacks=3, modes=3, surfaces=2, states=3,
                **{'continue': 2})
-LIMITS = dict(title=12, areas=13, pause=11, complete=11, buttons=8, choose=6, brush=6,
+LIMITS = dict(brush_title=14, brush_names=11, speeds=9, pause_items=18, no_stars=19,
+              quit_question=23, quit_info=35, open_area=23, open_info=35, yes=5, again=8,
+              title=12, areas=13, pause=11, complete=11, buttons=8, choose=6, brush=6,
               disgust=5, day=8, snack_question=25, snacks=7, settings=15, options=10,
               other_language=7, area_time=35, seconds=1, loose_mode=16, back=8,
               done=8, zones=6, modes=18, countdown=6, now=6, surfaces=19,

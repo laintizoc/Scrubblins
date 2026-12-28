@@ -57,6 +57,19 @@ In der Automatik zeigt der Bogen das nächste Ziel rund drei Sekunden lang.
 **A** kürzt diese Vorschau ab. Beim Auswählen und während einer Pause mit
 **START** steht die Putzuhr still.
 
+### Was passiert beim erneuten Öffnen?
+
+**START → Erneut putzen** bietet nur Bereiche mit einem Stern an. Ein
+übersprungener Bereich mit vier Lücken taucht hier nie auf. Bestätigst
+du einen Bereich, entfernt das Spiel seinen Stern und setzt seine Zahnfarbe
+zurück. Die übrigen Sterne und der laufende Timer bleiben erhalten. Die
+Automatik berücksichtigt die Zone wieder ab der nächsten Auswahl.
+
+Die Figurendaten des Bereichs bleiben während der Runde erhalten.
+Darum erscheinen die dort weggeputzten Scrubblins beim erneuten Öffnen
+wieder. Die volle Bereichszeit kommt zur Runde hinzu. Nach dem letzten
+Stern öffnet **B** die gleiche Auswahl direkt vom Abschlussbildschirm.
+
 ### Beispiel mit einer leeren Zone
 
 Oben links fehlen alle vier Zähne. Unten rechts wackelt ein Zahn.

@@ -4,7 +4,7 @@ from PIL import Image
 
 ROLES = ['shy', 'sleepy', 'builder', 'acrobat', 'rosa', 'mampf']
 ROWS = {'BUGS':6, 'REACT':2, 'GRIP':2, 'YUCK':1, 'PROFILE':1}
-UI = dict(choices=16, headers=24, day_options=40, snack_options=56, setup_help=16,
+UI = dict(brush_menu=136, pause_menu=136, done_hint=16, choices=16, headers=24, day_options=40, snack_options=56, setup_help=16,
           start_hint=16, setup_title=24, settings=160, mode_rows=24, auto_hint=16,
           surface_labels=24, edit_titles=24, edit_hint=16)
 

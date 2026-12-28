@@ -10,7 +10,9 @@ Zielsprache. Ein Neustart setzt die Sprache wie alle anderen Einstellungen zurü
    und SELECT sowie die Symbole für Schlaf und Alarm bleiben unverändert.
 2. Behalte die Reihenfolge der Listen bei. Bei `areas` steht jeweils vorne,
    links, rechts, zuerst im Oberkiefer. Bei `modes` ist die Reihenfolge
-   manuell, von links nach rechts, zufällig.
+   manuell, von links nach rechts, zufällig. Bei `brush_names` und `speeds`
+   stehen Normal, Elektrisch und Blitz in dieser Reihenfolge. `pause_items`
+   enthält Weiter, Erneut putzen und Hauptmenü.
 3. Beachte die Zeichen- und Listenlängen in [pack.py](../assets/pack.py).
    Weitere Glyphen lassen sich in [art.py](../assets/art.py) ergänzen.
 4. Führe im Projektstamm `make assets`, `make` und `make check` aus.

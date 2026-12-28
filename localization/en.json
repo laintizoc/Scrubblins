@@ -26,5 +26,16 @@
   "surfaces": ["CHEWING SURFACES", "OUTER SURFACES"],
   "states": ["FIRM", "LOOSE", "GAP"],
   "chart": "TOOTH MAP",
-  "change": "CHANGE"
+  "change": "CHANGE",
+  "brush_title": "TOOTHBRUSH",
+  "brush_names": ["NORMAL", "ELECTRIC", "LIGHTNING"],
+  "speeds": ["MEDIUM", "SLOW", "FAST"],
+  "pause_items": ["RESUME", "BRUSH AGAIN", "MAIN MENU"],
+  "no_stars": "NO STARS YET",
+  "quit_question": "END THIS ROUND?",
+  "quit_info": "ALL STARS WILL BE LOST",
+  "open_area": "REOPEN THIS ZONE?",
+  "open_info": "THIS STAR WILL BE REMOVED",
+  "yes": "YES",
+  "again": "REDO"
 }
